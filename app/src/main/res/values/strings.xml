@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">Last Run For Life</string>
+    <string name="game_title">LAST RUN FOR LIFE</string>
+    <string name="tagline">Outrun collapsing floors, hidden spikes, and shifting pits.</string>
+    <string name="endless_run">ENDLESS RUN</string>
+    <string name="records_label">RECORDS</string>
+    <string name="pause_cd">Pause game</string>
+    <string name="restart_cd">Restart level</string>
+    <string name="exit_cd">Exit to map</string>
+    <string name="sound_on_cd">Sound effects on</string>
+    <string name="sound_off_cd">Sound effects muted</string>
+    <string name="move_left_cd">Move left or slow down</string>
+    <string name="move_right_cd">Move right or dash</string>
+    <string name="jump_cd">Jump</string>
+    <string name="paused_title">PAUSED</string>
+    <string name="resume_btn">RESUME</string>
+    <string name="retry_btn">RUN AGAIN</string>
+    <string name="world_map_btn">WORLD MAP</string>
+    <string name="stage_clear_title">STAGE CLEARED!</string>
+    <string name="next_stage_btn">NEXT STAGE</string>
+    <string name="game_over_title">WIPEOUT!</string>
+    <string name="new_best_badge">NEW RECORD!</string>
+    <string name="no_runs_yet">No endless runs recorded yet. Hit ENDLESS RUN to set your first mark!</string>
+    <string name="play_btn">PLAY</string>
+    <string name="endless_short_btn">ENDLESS</string>
+    <string name="leaderboard_btn">LEADERBOARD</string>
+    <string name="settings_btn">SETTINGS</string>
+    <string name="settings_title">SETTINGS</string>
+    <string name="runner_name_label">RUNNER NAME</string>
+    <string name="sound_effects_label">SOUND EFFECTS</string>
+    <string name="save_close_btn">SAVE &amp; CLOSE</string>
+    <string name="privacy_policy_btn">PRIVACY POLICY</string>
+    <string name="privacy_policy_title">PRIVACY POLICY</string>
+    <string name="splash_loading">LOADING 100 HARDCORE STAGES...</string>
+</resources>
