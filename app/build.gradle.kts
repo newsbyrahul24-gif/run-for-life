@@ -20,6 +20,24 @@ android {
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    // Default to Google test AdMob IDs for safety; overridden to real IDs only in release builds.
+    manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+    buildConfigField(
+      "String",
+      "ADMOB_BANNER_AD_UNIT_ID",
+      "\"ca-app-pub-3940256099942544/9214589741\""
+    )
+    buildConfigField(
+      "String",
+      "ADMOB_INTERSTITIAL_AD_UNIT_ID",
+      "\"ca-app-pub-3940256099942544/1033173712\""
+    )
+    buildConfigField(
+      "String",
+      "ADMOB_REWARDED_AD_UNIT_ID",
+      "\"ca-app-pub-3940256099942544/5224354917\""
+    )
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -45,11 +63,45 @@ android {
       isCrunchPngs = false
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      // Production AdMob IDs (never click real ads during testing).
+      manifestPlaceholders["admobAppId"] = "ca-app-pub-4844557808439603~2266073128"
+      buildConfigField(
+        "String",
+        "ADMOB_BANNER_AD_UNIT_ID",
+        "\"ca-app-pub-4844557808439603/9026409244\""
+      )
+      buildConfigField(
+        "String",
+        "ADMOB_INTERSTITIAL_AD_UNIT_ID",
+        "\"ca-app-pub-4844557808439603/7713327571\""
+      )
+      buildConfigField(
+        "String",
+        "ADMOB_REWARDED_AD_UNIT_ID",
+        "\"ca-app-pub-4844557808439603/5685930038\""
+      )
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      // Google official test AdMob IDs for safe development and testing builds.
+      manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+      buildConfigField(
+        "String",
+        "ADMOB_BANNER_AD_UNIT_ID",
+        "\"ca-app-pub-3940256099942544/9214589741\""
+      )
+      buildConfigField(
+        "String",
+        "ADMOB_INTERSTITIAL_AD_UNIT_ID",
+        "\"ca-app-pub-3940256099942544/1033173712\""
+      )
+      buildConfigField(
+        "String",
+        "ADMOB_REWARDED_AD_UNIT_ID",
+        "\"ca-app-pub-3940256099942544/5224354917\""
+      )
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")

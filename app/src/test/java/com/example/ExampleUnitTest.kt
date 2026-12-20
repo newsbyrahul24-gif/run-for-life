@@ -1,6 +1,9 @@
 package com.example
 
 import com.example.ads.ANCHORED_ADAPTIVE_BANNER_AD_UNIT_ID
+import com.example.ads.AdMobConfig
+import com.example.ads.InterstitialAdManager
+import com.example.ads.InterstitialAdPacer
 import com.example.ads.RewardedAdManager
 import com.example.ads.RewardedAdPacer
 import com.example.audio.RetroSoundEffect
@@ -178,5 +181,51 @@ class ExampleUnitTest {
         assertTrue(!pacer.isAdDue())
         pacer.recordStageCleared()
         assertTrue(pacer.isAdDue())
+    }
+
+    @Test
+    fun admob_config_uses_google_test_ids_in_debug_builds() {
+        assertTrue(AdMobConfig.isUsingTestIds)
+        assertEquals(AdMobConfig.TEST_BANNER_AD_UNIT_ID, AdMobConfig.BANNER_AD_UNIT_ID)
+        assertEquals(AdMobConfig.TEST_INTERSTITIAL_AD_UNIT_ID, AdMobConfig.INTERSTITIAL_AD_UNIT_ID)
+        assertEquals(AdMobConfig.TEST_REWARDED_AD_UNIT_ID, AdMobConfig.REWARDED_AD_UNIT_ID)
+        assertEquals(AdMobConfig.TEST_INTERSTITIAL_AD_UNIT_ID, InterstitialAdManager.INTERSTITIAL_AD_UNIT_ID)
+    }
+
+    @Test
+    fun interstitial_ad_pacer_enforces_level_interval_and_cooldown() {
+        var fakeTimeMs = 1_000L
+        val pacer = InterstitialAdPacer(
+            levelsBetweenAds = 2,
+            minCooldownMs = 60_000L,
+            nowMs = { fakeTimeMs }
+        )
+
+        // Before 2 levels -> blocked
+        assertTrue(!pacer.canShowAd())
+        pacer.recordLevelCompleted()
+        assertTrue(!pacer.canShowAd())
+
+        // After 2 levels (first ad has no prior cooldown) -> allowed
+        pacer.recordLevelCompleted()
+        assertTrue(pacer.canShowAd())
+
+        // Not marking shown keeps eligibility intact (e.g., if ad failed to load)
+        assertTrue(pacer.canShowAd())
+
+        // Once shown -> resets count and starts 60s cooldown
+        pacer.markAdShown()
+        assertEquals(0, pacer.completedSinceLastAd)
+        assertTrue(!pacer.canShowAd())
+
+        // 2 more levels completed inside 60s window -> still blocked by cooldown
+        fakeTimeMs += 30_000L
+        pacer.recordLevelCompleted()
+        pacer.recordLevelCompleted()
+        assertTrue(!pacer.canShowAd())
+
+        // Once 60s elapses -> allowed again
+        fakeTimeMs += 30_000L
+        assertTrue(pacer.canShowAd())
     }
 }

@@ -761,6 +761,12 @@ fun WorldMapScreen(
                                 scope.launch {
                                     snackbarHostState.showSnackbar(msg)
                                 }
+                            },
+                            onClosedWithoutReward = { msg ->
+                                pendingAdUnlockStage = null
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(msg)
+                                }
                             }
                         )
                     }

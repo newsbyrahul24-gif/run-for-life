@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.ads.InterstitialAdManager
 import com.example.ads.RewardedAdManager
 import com.example.ads.findActivity
 import com.example.audio.RetroSoundEngine
@@ -140,6 +141,7 @@ fun GamePlayScreen(
     bestEndlessScore: Long,
     soundEngine: RetroSoundEngine,
     rewardedAdManager: RewardedAdManager? = null,
+    interstitialAdManager: InterstitialAdManager? = null,
     onEndlessRunFinished: (score: Int, distanceMeters: Int, trapsCleared: Int, durationSec: Int, cause: String) -> Unit,
     onStageOutcome: (stageNumber: Int, cleared: Boolean, timeMs: Long) -> Unit,
     onExitToMap: () -> Unit
@@ -162,7 +164,7 @@ fun GamePlayScreen(
             onStageOutcome = { stageNumber, cleared, timeMs ->
                 onStageOutcome(stageNumber, cleared, timeMs)
                 if (cleared) {
-                    rewardedAdManager?.recordStageCleared()
+                    interstitialAdManager?.recordLevelCompleted()
                 }
             }
         )
@@ -639,6 +641,9 @@ fun GamePlayScreen(
                                     },
                                     onNotReady = { msg ->
                                         adFeedbackMsg = msg
+                                    },
+                                    onClosedWithoutReward = { msg ->
+                                        adFeedbackMsg = msg
                                     }
                                 )
                             }
@@ -646,14 +651,14 @@ fun GamePlayScreen(
                         modifier = Modifier.fillMaxWidth().height(48.dp).testTag("watch_ad_shield_button")
                     ) {
                         Text(
-                            text = if (isAdReady) "WATCH AD • +1 SHIELD" else "LOAD AD • +1 SHIELD",
+                            text = if (isAdReady) "WATCH AD • +1 EXTRA LIFE" else "LOADING AD • +1 LIFE",
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
                 } else if (hud.hearts >= 2) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "SHIELD ACTIVE (❤ x 2)",
+                        text = "EXTRA LIFE ACTIVE (❤ x 2)",
                         style = MaterialTheme.typography.labelMedium,
                         color = DoorActiveYellow
                     )
@@ -674,42 +679,31 @@ fun GamePlayScreen(
 
         // Stage Cleared Overlay
         if (hud.isStageCleared) {
-            val adDueAfterClear = rewardedAdManager?.isBetweenLevelsAdDue() == true
-            var launchingBetweenLevelAd by remember(hud.stageNumber, hud.isStageCleared) {
+            var launchingTransitionAd by remember(hud.stageNumber, hud.isStageCleared) {
                 mutableStateOf(false)
             }
 
-            fun proceedAfterStageClear(advanceToNext: Boolean) {
-                if (launchingBetweenLevelAd) return
+            fun navigateAfterStageClear(advanceToNext: Boolean) {
                 val nextStageNum = hud.stageNumber + 1
-                val activity = context.findActivity()
-                if (adDueAfterClear && activity != null && rewardedAdManager != null) {
-                    launchingBetweenLevelAd = true
-                    rewardedAdManager.showBetweenLevelsRewardedAd(
-                        activity = activity,
-                        onContinue = { earnedReward ->
-                            launchingBetweenLevelAd = false
-                            if (advanceToNext) {
-                                engine.startStage(nextStageNum, resetSessionDeaths = true)
-                                if (earnedReward) {
-                                    engine.grantAdBonusHeart()
-                                }
-                                hud = engine.snapshot()
-                            } else {
-                                onExitToMap()
-                            }
-                        }
-                    )
+                if (advanceToNext) {
+                    engine.startStage(nextStageNum, resetSessionDeaths = true)
+                    hud = engine.snapshot()
                 } else {
-                    if (adDueAfterClear) {
-                        rewardedAdManager?.consumeBetweenLevelsAdDue()
+                    onExitToMap()
+                }
+            }
+
+            fun proceedAfterStageClear(advanceToNext: Boolean) {
+                if (launchingTransitionAd) return
+                val activity = context.findActivity()
+                if (activity != null && interstitialAdManager != null) {
+                    launchingTransitionAd = true
+                    interstitialAdManager.showIfEligible(activity) {
+                        launchingTransitionAd = false
+                        navigateAfterStageClear(advanceToNext)
                     }
-                    if (advanceToNext) {
-                        engine.startStage(nextStageNum, resetSessionDeaths = true)
-                        hud = engine.snapshot()
-                    } else {
-                        onExitToMap()
-                    }
+                } else {
+                    navigateAfterStageClear(advanceToNext)
                 }
             }
 
@@ -720,15 +714,6 @@ fun GamePlayScreen(
                     color = DoorActiveYellow,
                     textAlign = TextAlign.Center
                 )
-                if (adDueAfterClear && isAdReady) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "REWARD AD NEXT • +1 SHIELD BONUS",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = ArcadeGreenBright,
-                        textAlign = TextAlign.Center
-                    )
-                }
                 Spacer(modifier = Modifier.height(16.dp))
                 if (hud.stageNumber < StageDefinitions.TOTAL_STAGES) {
                     PressGreenButton(

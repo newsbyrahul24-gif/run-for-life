@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -20,6 +21,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.ads.AdMobSdkState
+import com.example.ads.InterstitialAdManager
 import com.example.ads.RewardedAdManager
 import com.example.data.AppDatabase
 import com.example.data.GameRepository
@@ -77,9 +80,19 @@ fun RunForLifeApp() {
     val navController = rememberNavController()
     val appContext = LocalContext.current.applicationContext
     val rewardedAdManager = remember(appContext) { RewardedAdManager(appContext) }
+    val interstitialAdManager = remember(appContext) { InterstitialAdManager(appContext) }
 
-    LaunchedEffect(rewardedAdManager) {
+    LaunchedEffect(rewardedAdManager, interstitialAdManager) {
+        AdMobSdkState.ensureInitialized(appContext)
         rewardedAdManager.initializeAndPreload()
+        interstitialAdManager.initializeAndPreload()
+    }
+
+    DisposableEffect(rewardedAdManager, interstitialAdManager) {
+        onDispose {
+            rewardedAdManager.release()
+            interstitialAdManager.release()
+        }
     }
 
     NavHost(
@@ -123,6 +136,7 @@ fun RunForLifeApp() {
                 bestEndlessScore = bestEndlessScore,
                 soundEngine = viewModel.soundEngine,
                 rewardedAdManager = rewardedAdManager,
+                interstitialAdManager = interstitialAdManager,
                 onEndlessRunFinished = viewModel::recordEndlessRun,
                 onStageOutcome = viewModel::recordStageOutcome,
                 onExitToMap = { navController.popBackStack() }

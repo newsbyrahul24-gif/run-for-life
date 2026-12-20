@@ -39,7 +39,7 @@ import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.LoadAdError
 
-const val ANCHORED_ADAPTIVE_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741"
+val ANCHORED_ADAPTIVE_BANNER_AD_UNIT_ID: String = AdMobConfig.BANNER_AD_UNIT_ID
 private const val BANNER_TAG = "AnchoredAdaptiveBanner"
 
 @Composable
@@ -109,17 +109,35 @@ fun AnchoredAdaptiveBannerAd(
 
         if (adView != null) {
             DisposableEffect(lifecycleOwner, adView) {
+                var destroyed = false
+                fun safeDestroy() {
+                    if (!destroyed) {
+                        destroyed = true
+                        try {
+                            adView.destroy()
+                        } catch (e: Throwable) {
+                            Log.w(BANNER_TAG, "AdView destroy error: ${e.message}")
+                        }
+                    }
+                }
+
                 val observer = LifecycleEventObserver { _, event ->
-                    when (event) {
-                        Lifecycle.Event.ON_RESUME -> adView.resume()
-                        Lifecycle.Event.ON_PAUSE -> adView.pause()
-                        else -> Unit
+                    if (destroyed) return@LifecycleEventObserver
+                    try {
+                        when (event) {
+                            Lifecycle.Event.ON_RESUME -> adView.resume()
+                            Lifecycle.Event.ON_PAUSE -> adView.pause()
+                            Lifecycle.Event.ON_DESTROY -> safeDestroy()
+                            else -> Unit
+                        }
+                    } catch (e: Throwable) {
+                        Log.w(BANNER_TAG, "AdView lifecycle error: ${e.message}")
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
                 onDispose {
                     lifecycleOwner.lifecycle.removeObserver(observer)
-                    adView.destroy()
+                    safeDestroy()
                 }
             }
 

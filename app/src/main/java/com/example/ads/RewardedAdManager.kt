@@ -15,7 +15,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Tracks cleared stages and signals a rewarded ad break after every [intervalLevels] cleared stages.
+ * Retained utility pacer for unit-test compatibility. Between-level automatic ads are now
+ * handled by [InterstitialAdManager] so rewarded ads remain strictly opt-in.
  */
 class RewardedAdPacer(val intervalLevels: Int = LEVELS_PER_AD) {
     var clearedSinceLastAd: Int = 0
@@ -40,8 +41,8 @@ class RewardedAdManager(context: Context) {
 
     private val appContext = context.applicationContext
     private var rewardedAd: RewardedAd? = null
-    private var initialized = false
-    private val pacer = RewardedAdPacer(RewardedAdPacer.LEVELS_PER_AD)
+    private var isShowing = false
+    private var released = false
 
     private val _isAdReady = MutableStateFlow(false)
     val isAdReady: StateFlow<Boolean> = _isAdReady.asStateFlow()
@@ -50,18 +51,18 @@ class RewardedAdManager(context: Context) {
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     fun initializeAndPreload() {
-        if (!initialized) {
-            initialized = true
-            AdMobSdkState.ensureInitialized(appContext) {
+        released = false
+        AdMobSdkState.ensureInitialized(appContext) {
+            if (!released) {
                 loadAd()
             }
-        } else if (AdMobSdkState.isInitialized.value && rewardedAd == null && !_isLoading.value) {
-            loadAd()
         }
     }
 
     fun loadAd() {
-        if (rewardedAd != null || _isLoading.value) return
+        if (released || !AdMobSdkState.isInitialized.value) return
+        if (rewardedAd != null || _isLoading.value || isShowing) return
+
         _isLoading.value = true
         try {
             val request = AdRequest.Builder().build()
@@ -71,6 +72,12 @@ class RewardedAdManager(context: Context) {
                 request,
                 object : RewardedAdLoadCallback() {
                     override fun onAdLoaded(ad: RewardedAd) {
+                        if (released) {
+                            ad.fullScreenContentCallback = null
+                            _isLoading.value = false
+                            _isAdReady.value = false
+                            return
+                        }
                         rewardedAd = ad
                         _isLoading.value = false
                         _isAdReady.value = true
@@ -91,72 +98,23 @@ class RewardedAdManager(context: Context) {
         }
     }
 
-    fun recordStageCleared() {
-        pacer.recordStageCleared()
-        if (rewardedAd == null && !_isLoading.value) {
-            loadAd()
-        }
-    }
-
-    fun isBetweenLevelsAdDue(): Boolean = pacer.isAdDue()
-
-    fun consumeBetweenLevelsAdDue() {
-        pacer.consumeAdDue()
-    }
-
-    fun showBetweenLevelsRewardedAd(
-        activity: Activity,
-        onContinue: (earnedReward: Boolean) -> Unit
-    ) {
-        pacer.consumeAdDue()
-        val ad = rewardedAd
-        if (ad == null) {
-            loadAd()
-            onContinue(false)
-            return
-        }
-
-        rewardedAd = null
-        _isAdReady.value = false
-        var rewardEarned = false
-        var continued = false
-
-        fun finishOnce() {
-            if (!continued) {
-                continued = true
-                onContinue(rewardEarned)
-            }
-        }
-
-        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-            override fun onAdDismissedFullScreenContent() {
-                loadAd()
-                finishOnce()
-            }
-
-            override fun onAdFailedToShowFullScreenContent(adError: AdError) {
-                Log.w(TAG, "Between-level RewardedAd failed to show: ${adError.message}")
-                loadAd()
-                finishOnce()
-            }
-        }
-
-        try {
-            ad.show(activity) {
-                rewardEarned = true
-            }
-        } catch (e: Throwable) {
-            Log.w(TAG, "Between-level RewardedAd show error: ${e.message}")
-            loadAd()
-            finishOnce()
-        }
-    }
-
+    /**
+     * Shows an opt-in rewarded ad and invokes [onRewardEarned] **only once** after the
+     * Google Mobile Ads SDK confirms the user earned the reward. Skipping or failing the ad
+     * never triggers [onRewardEarned].
+     */
     fun showRewardedAd(
         activity: Activity,
         onRewardEarned: () -> Unit,
-        onNotReady: (String) -> Unit
+        onNotReady: (String) -> Unit,
+        onClosedWithoutReward: (String) -> Unit = {}
     ) {
+        if (released || isShowing) return
+        if (activity.isFinishing || activity.isDestroyed) {
+            onNotReady("Unable to open ad right now.")
+            return
+        }
+
         val ad = rewardedAd
         if (ad == null) {
             loadAd()
@@ -166,25 +124,66 @@ class RewardedAdManager(context: Context) {
 
         rewardedAd = null
         _isAdReady.value = false
+        isShowing = true
+
+        var rewardConfirmed = false
+        var rewardGranted = false
 
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdShowedFullScreenContent() {
+                isShowing = true
+            }
+
             override fun onAdDismissedFullScreenContent() {
-                loadAd()
+                isShowing = false
+                ad.fullScreenContentCallback = null
+                if (!released) loadAd()
+                if (!rewardConfirmed) {
+                    onClosedWithoutReward("Ad closed before finishing — no reward granted.")
+                }
             }
 
             override fun onAdFailedToShowFullScreenContent(adError: AdError) {
                 Log.w(TAG, "RewardedAd failed to show: ${adError.message}")
-                loadAd()
+                isShowing = false
+                ad.fullScreenContentCallback = null
+                if (!released) loadAd()
+                if (!rewardConfirmed) {
+                    onClosedWithoutReward("Unable to show ad right now. Please try again.")
+                }
             }
         }
 
-        ad.show(activity) {
-            onRewardEarned()
+        try {
+            ad.show(activity) {
+                rewardConfirmed = true
+                if (!rewardGranted) {
+                    rewardGranted = true
+                    onRewardEarned()
+                }
+            }
+        } catch (e: Throwable) {
+            Log.w(TAG, "RewardedAd.show error: ${e.message}")
+            isShowing = false
+            ad.fullScreenContentCallback = null
+            if (!released) loadAd()
+            if (!rewardConfirmed) {
+                onClosedWithoutReward("Unable to show ad right now. Please try again.")
+            }
         }
     }
 
+    fun release() {
+        released = true
+        rewardedAd?.fullScreenContentCallback = null
+        rewardedAd = null
+        isShowing = false
+        _isLoading.value = false
+        _isAdReady.value = false
+    }
+
     companion object {
-        const val REWARDED_AD_UNIT_ID = "ca-app-pub-3940256099942544/5224354917"
+        val REWARDED_AD_UNIT_ID: String = AdMobConfig.REWARDED_AD_UNIT_ID
         private const val TAG = "RewardedAdManager"
     }
 }
