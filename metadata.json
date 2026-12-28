@@ -1,6 +1,6 @@
 {
   "name": "Last Run For Life",
-  "description": "A retro pixel-art trap-filled platformer gauntlet of 100 hardcore levels where floors collapse, spikes spring, and survival takes sharp reflexes.",
+  "description": "A vibrant 3D cartoon trap-platformer adventure across 10 floating worlds and 100 unique levels plus Endless Run, where floors collapse, spikes spring, and survival takes sharp reflexes.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

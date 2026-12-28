@@ -22,18 +22,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,9 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -55,32 +53,60 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.ui.theme.ArcadeGreen
-import com.example.ui.theme.ArcadeGreenBright
-import com.example.ui.theme.BodySansFamily
-import com.example.ui.theme.CreamText
-import com.example.ui.theme.HudGoldStar
-import com.example.ui.theme.HudNavyBg
-import com.example.ui.theme.HudNavyBorder
-import com.example.ui.theme.SandyPlatform
-import com.example.ui.theme.SilhouetteBlack
-import com.example.ui.theme.TerracottaCloudDark
-import com.example.ui.theme.TerracottaCloudLight
+import com.example.ui.components.CartoonOutlinedText
+import com.example.ui.components.CartoonPalette
+import com.example.ui.components.CartoonPill
+import com.example.ui.components.CartoonStripedProgressBar
+import com.example.ui.components.CartoonSunburst
+import com.example.ui.components.CartoonWorldBackdrop
+import com.example.ui.theme.CartoonBodyFamily
+import com.example.ui.theme.CartoonDisplayFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.sin
 
 @Composable
 fun SplashScreen(
     onFinished: () -> Unit
 ) {
     var navigated by remember { mutableStateOf(false) }
-    val scaleAnim = remember { Animatable(0.84f) }
+    val popScale = remember { Animatable(0.72f) }
+    val tiltX = remember { Animatable(24f) }
     val alphaAnim = remember { Animatable(0f) }
     val progressAnim = remember { Animatable(0f) }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "splash_anim")
+    val sunburstDeg by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 18000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "sunburst_spin"
+    )
+    val floatPhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (PI * 2.0).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "float_phase"
+    )
+    val stripeShift by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 120f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1400, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "stripe_shift"
+    )
 
     fun finishOnce() {
         if (!navigated) {
@@ -91,10 +117,10 @@ fun SplashScreen(
 
     LaunchedEffect(Unit) {
         launch {
-            alphaAnim.animateTo(1f, animationSpec = tween(420, easing = FastOutSlowInEasing))
+            alphaAnim.animateTo(1f, animationSpec = tween(380, easing = FastOutSlowInEasing))
         }
         launch {
-            scaleAnim.animateTo(
+            popScale.animateTo(
                 targetValue = 1f,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -102,38 +128,26 @@ fun SplashScreen(
                 )
             )
         }
+        launch {
+            tiltX.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessLow
+                )
+            )
+        }
         progressAnim.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 1950, easing = FastOutSlowInEasing)
+            animationSpec = tween(durationMillis = 1900, easing = FastOutSlowInEasing)
         )
-        delay(180L)
+        delay(160L)
         finishOnce()
     }
-
-    val infiniteTransition = rememberInfiniteTransition(label = "splash_bg")
-    val skyDrift by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 12000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "splash_sky_drift"
-    )
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF14275E),
-                        Color(0xFF6B1839),
-                        Color(0xFFA82722),
-                        Color(0xFF3E0715)
-                    )
-                )
-            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -141,57 +155,31 @@ fun SplashScreen(
             )
             .testTag("splash_screen")
     ) {
-        // Atmospheric sunset glow + drifting pixel clouds + ember sparks
+        CartoonWorldBackdrop()
+
+        // Rotating cartoon sunburst rays behind hero lockup
+        CartoonSunburst(
+            modifier = Modifier.fillMaxSize(),
+            rayColor = Color.White.copy(alpha = 0.14f),
+            rayCount = 16,
+            rotationDeg = sunburstDeg
+        )
+
+        // Rising ambient golden sparkles
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFFE85A2A).copy(alpha = 0.40f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.50f, h * 0.48f),
-                    radius = size.maxDimension * 0.52f
-                ),
-                size = size
-            )
-
-            val drift = (skyDrift * 70f) % 70f
-            val clouds = listOf(
-                Triple(w * 0.14f + drift * 0.5f, h * 0.24f, 1.15f),
-                Triple(w * 0.84f - drift * 0.6f, h * 0.22f, 1.05f),
-                Triple(w * 0.18f - drift * 0.4f, h * 0.78f, 0.95f),
-                Triple(w * 0.82f + drift * 0.4f, h * 0.74f, 1.1f)
-            )
-            clouds.forEach { (cx, cy, sc) ->
-                drawRoundRect(
-                    color = TerracottaCloudDark.copy(alpha = 0.85f),
-                    topLeft = Offset(cx - 56f * sc, cy),
-                    size = Size(112f * sc, 20f * sc),
-                    cornerRadius = CornerRadius(4f, 4f)
-                )
-                drawRoundRect(
-                    color = TerracottaCloudLight.copy(alpha = 0.85f),
-                    topLeft = Offset(cx - 38f * sc, cy - 11f * sc),
-                    size = Size(76f * sc, 13f * sc),
-                    cornerRadius = CornerRadius(4f, 4f)
-                )
-                drawRoundRect(
-                    color = SandyPlatform.copy(alpha = 0.35f),
-                    topLeft = Offset(cx - 18f * sc, cy - 19f * sc),
-                    size = Size(36f * sc, 9f * sc),
-                    cornerRadius = CornerRadius(3f, 3f)
-                )
-            }
-
-            for (i in 0..14) {
-                val ex = w * ((i * 0.071f + skyDrift * 0.14f) % 1f)
-                val ey = h * (0.94f - ((skyDrift + i * 0.17f) % 1f) * 0.75f)
+            for (i in 0 until 18) {
+                val baseX = ((i * 191 + 43) % 1000) / 1000f * w
+                val p = ((i * 0.13f + floatPhase / (PI.toFloat() * 2f)) % 1f)
+                val sway = sin(floatPhase + i * 1.4f) * 16f
+                val y = h * (1f - p)
+                val r = (3f + (i % 3) * 1.8f)
+                val a = (0.35f + 0.5f * sin(p * PI.toFloat())).coerceIn(0f, 0.85f)
                 drawCircle(
-                    color = HudGoldStar.copy(alpha = 0.35f),
-                    radius = if (i % 2 == 0) 3.5f else 2.2f,
-                    center = Offset(ex, ey)
+                    color = (if (i % 2 == 0) Color(0xFFFFF59D) else Color.White).copy(alpha = a),
+                    radius = r,
+                    center = Offset(baseX + sway, y)
                 )
             }
         }
@@ -200,149 +188,153 @@ fun SplashScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 24.dp, vertical = 20.dp)
-                .graphicsLayer(
-                    scaleX = scaleAnim.value,
-                    scaleY = scaleAnim.value,
+                .padding(horizontal = 24.dp, vertical = 18.dp)
+                .graphicsLayer {
                     alpha = alphaAnim.value
-                ),
+                },
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Royal Navy & Gold Hero Emblem Plaque
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
+            // Top playful badge
+            CartoonPill(
+                containerColor = CartoonPalette.Cream,
+                borderColor = CartoonPalette.Ink
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = null,
+                    tint = CartoonPalette.GoldBottom,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = "10 WORLDS  •  100 UNIQUE LEVELS",
+                    fontFamily = CartoonDisplayFamily,
+                    fontSize = 12.sp,
+                    letterSpacing = 0.8.sp,
+                    color = CartoonPalette.TextDark
+                )
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = null,
+                    tint = CartoonPalette.GoldBottom,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+
+            // 3D Floating Cartoon Logo Lockup
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFF134E9E).copy(alpha = 0.94f),
-                                HudNavyBorder.copy(alpha = 0.96f)
-                            )
-                        ),
-                        RoundedCornerShape(20.dp)
-                    )
-                    .border(3.dp, HudGoldStar, RoundedCornerShape(20.dp))
-                    .padding(horizontal = 24.dp, vertical = 16.dp)
+                    .graphicsLayer {
+                        cameraDistance = 14f * density
+                        scaleX = popScale.value
+                        scaleY = popScale.value
+                        rotationX = tiltX.value + sin(floatPhase) * 2.5f
+                        rotationY = sin(floatPhase * 0.5f + 1.2f) * 3.5f
+                        translationY = sin(floatPhase) * 6f
+                    }
                     .testTag("splash_title")
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(84.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .border(2.5.dp, HudGoldStar, RoundedCornerShape(14.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_run_for_life_logo_1796117862772),
-                        contentDescription = stringResource(R.string.game_title),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer(scaleX = 1.62f, scaleY = 1.62f)
-                    )
+                    // 3D Extruded App Crest with glowing halo
+                    Box(contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier
+                                .size(106.dp)
+                                .background(
+                                    Brush.radialGradient(
+                                        listOf(
+                                            CartoonPalette.GoldTop.copy(alpha = 0.55f),
+                                            Color.Transparent
+                                        )
+                                    )
+                                )
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(88.dp)
+                                .graphicsLayer {
+                                    rotationZ = sin(floatPhase) * -3f
+                                }
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(CartoonPalette.Ink, RoundedCornerShape(24.dp))
+                                .padding(3.5.dp)
+                                .clip(RoundedCornerShape(20.5.dp))
+                                .background(CartoonPalette.GoldLip, RoundedCornerShape(20.5.dp))
+                                .padding(bottom = 5.dp)
+                                .clip(RoundedCornerShape(19.dp))
+                                .border(2.5.dp, CartoonPalette.GoldTop, RoundedCornerShape(19.dp))
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_last_run_icon_1798430592114),
+                                contentDescription = stringResource(R.string.game_title),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer(scaleX = 1.18f, scaleY = 1.18f)
+                            )
+                        }
+                    }
+
+                    Column(horizontalAlignment = Alignment.Start) {
+                        CartoonOutlinedText(
+                            text = "LAST RUN",
+                            fontSize = 48.sp,
+                            color = CartoonPalette.GoldTop,
+                            outlineColor = CartoonPalette.Ink,
+                            strokeWidth = 11f,
+                            letterSpacing = 1.5.sp
+                        )
+                        CartoonOutlinedText(
+                            text = "FOR LIFE",
+                            fontSize = 36.sp,
+                            color = Color.White,
+                            outlineColor = CartoonPalette.Ink,
+                            strokeWidth = 9.5f,
+                            letterSpacing = 2.2.sp
+                        )
+                    }
                 }
 
-                Column(horizontalAlignment = Alignment.Start) {
-                    Box {
-                        Text(
-                            text = "LAST RUN",
-                            style = MaterialTheme.typography.displayMedium.copy(
-                                fontSize = 36.sp,
-                                lineHeight = 38.sp,
-                                letterSpacing = 3.sp
-                            ),
-                            maxLines = 1,
-                            color = SilhouetteBlack,
-                            modifier = Modifier.offset(x = 3.dp, y = 3.dp)
-                        )
-                        Text(
-                            text = "LAST RUN",
-                            style = MaterialTheme.typography.displayMedium.copy(
-                                fontSize = 36.sp,
-                                lineHeight = 38.sp,
-                                letterSpacing = 3.sp
-                            ),
-                            maxLines = 1,
-                            color = Color.White
-                        )
-                    }
-                    Box(modifier = Modifier.offset(y = (-2).dp)) {
-                        Text(
-                            text = "FOR LIFE",
-                            style = MaterialTheme.typography.displayMedium.copy(
-                                fontSize = 34.sp,
-                                lineHeight = 36.sp,
-                                letterSpacing = 2.8.sp
-                            ),
-                            maxLines = 1,
-                            color = SilhouetteBlack,
-                            modifier = Modifier.offset(x = 3.dp, y = 3.dp)
-                        )
-                        Text(
-                            text = "FOR LIFE",
-                            style = MaterialTheme.typography.displayMedium.copy(
-                                fontSize = 34.sp,
-                                lineHeight = 36.sp,
-                                letterSpacing = 2.8.sp
-                            ),
-                            maxLines = 1,
-                            color = HudGoldStar
-                        )
-                    }
+                Spacer(modifier = Modifier.height(10.dp))
+
+                CartoonPill(
+                    containerColor = Color(0xFF0EA5E9).copy(alpha = 0.94f),
+                    borderColor = CartoonPalette.Ink
+                ) {
+                    Text(
+                        text = stringResource(R.string.tagline),
+                        fontFamily = CartoonBodyFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = Color.White
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(
-                text = stringResource(R.string.tagline),
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.4.sp
-                ),
-                color = CreamText,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 520.dp)
-            )
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Retro Arcade Loading Progress Bar
+            // Bottom chunky animated candy-striped loading bar
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.widthIn(max = 320.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .widthIn(max = 380.dp)
+                    .fillMaxWidth()
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(14.dp)
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(HudNavyBg)
-                        .border(2.dp, HudGoldStar.copy(alpha = 0.9f), RoundedCornerShape(7.dp))
-                        .padding(2.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(progressAnim.value.coerceIn(0.04f, 1f))
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(ArcadeGreen, ArcadeGreenBright)
-                                )
-                            )
-                    )
-                }
-
-                Text(
-                    text = stringResource(R.string.splash_loading),
-                    fontFamily = BodySansFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
-                    letterSpacing = 1.2.sp,
-                    color = SandyPlatform
+                CartoonStripedProgressBar(
+                    progress = progressAnim.value,
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 22.dp,
+                    stripeShift = stripeShift
+                )
+                CartoonOutlinedText(
+                    text = "LOADING...  TAP TO START!",
+                    fontSize = 14.sp,
+                    color = Color.White,
+                    strokeWidth = 5.5f,
+                    letterSpacing = 1.2.sp
                 )
             }
         }

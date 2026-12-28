@@ -1,16 +1,21 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseInOutSine
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -35,22 +40,22 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.AllInclusive
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHost
@@ -62,27 +67,24 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -99,70 +101,28 @@ import com.example.data.PlayerProfile
 import com.example.data.StageProgress
 import com.example.data.UiState
 import com.example.game.StageDefinitions
-import com.example.ui.components.PressGreenButton
-import com.example.ui.components.PressGreenIconButton
-import com.example.ui.theme.ArcadeGreen
-import com.example.ui.theme.ArcadeGreenBright
-import com.example.ui.theme.ArcadeGreenDark
-import com.example.ui.theme.ArcadeGreenDeep
-import com.example.ui.theme.BodySansFamily
-import com.example.ui.theme.CoralTitle
-import com.example.ui.theme.CreamText
-import com.example.ui.theme.CrimsonAbyss
-import com.example.ui.theme.CrimsonDeep
-import com.example.ui.theme.CrimsonSky
-import com.example.ui.theme.CrimsonSkyGlow
-import com.example.ui.theme.DirtBodyOrange
-import com.example.ui.theme.DirtSpeckDark
-import com.example.ui.theme.DoorGoldFrame
-import com.example.ui.theme.DoorGoldShadow
-import com.example.ui.theme.DoorLockedBrown
-import com.example.ui.theme.GrassEdgeGreen
-import com.example.ui.theme.GrassTopBright
-import com.example.ui.theme.HeroBeltNavy
-import com.example.ui.theme.HeroBootDark
-import com.example.ui.theme.HeroHairDark
-import com.example.ui.theme.HeroScarfRed
-import com.example.ui.theme.HeroSkinTone
-import com.example.ui.theme.HeroSuitBlue
-import com.example.ui.theme.HeroSuitLight
-import com.example.ui.theme.HudGoldStar
-import com.example.ui.theme.HudNavyBg
-import com.example.ui.theme.HudNavyBorder
-import com.example.ui.theme.IslandCliffDeep
-import com.example.ui.theme.IslandCliffMid
-import com.example.ui.theme.IslandGold
-import com.example.ui.theme.IslandHighlight
-import com.example.ui.theme.SandyPlatform
-import com.example.ui.theme.SandyPlatformDark
-import com.example.ui.theme.SilhouetteBlack
-import com.example.ui.theme.SpikeBrightRed
-import com.example.ui.theme.TerracottaCloudDark
-import com.example.ui.theme.TerracottaCloudLight
-import com.example.ui.theme.TombstoneDark
-import com.example.ui.theme.TombstoneGrey
+import com.example.ui.components.CartoonButton
+import com.example.ui.components.CartoonIconButton
+import com.example.ui.components.CartoonOutlinedText
+import com.example.ui.components.CartoonPalette
+import com.example.ui.components.CartoonPill
+import com.example.ui.components.CartoonStripedProgressBar
+import com.example.ui.components.CartoonWorldBackdrop
+import com.example.ui.components.ISLAND_DOOR_ANCHORS
+import com.example.ui.components.IslandPalette
+import com.example.ui.components.IslandPalettes
+import com.example.ui.components.drawArchedDoorway
+import com.example.ui.components.drawEdgeFramingClouds
+import com.example.ui.components.drawFloatingAdventureIsland
+import com.example.ui.components.drawIslandAmbientParticles
+import com.example.ui.components.drawTombstoneSkull
+import com.example.ui.theme.CartoonBodyFamily
+import com.example.ui.theme.CartoonDisplayFamily
+import com.example.ui.theme.WorldBiomes
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
-
-private data class MapNodePosition(
-    val stageNumber: Int,
-    val xFraction: Float,
-    val yFraction: Float
-)
-
-private val MapNodes = listOf(
-    MapNodePosition(1, 0.14f, 0.50f),
-    MapNodePosition(2, 0.215f, 0.30f),
-    MapNodePosition(3, 0.29f, 0.65f),
-    MapNodePosition(4, 0.365f, 0.31f),
-    MapNodePosition(5, 0.445f, 0.67f),
-    MapNodePosition(6, 0.525f, 0.31f),
-    MapNodePosition(7, 0.60f, 0.66f),
-    MapNodePosition(8, 0.675f, 0.32f),
-    MapNodePosition(9, 0.74f, 0.65f),
-    MapNodePosition(10, 0.80f, 0.54f)
-)
 
 @Composable
 fun WorldMapScreen(
@@ -170,19 +130,24 @@ fun WorldMapScreen(
     stagesState: UiState<List<StageProgress>>,
     mutationError: String?,
     rewardedAdManager: RewardedAdManager? = null,
+    privacyOptionsRequired: Boolean = false,
     onDismissError: () -> Unit,
     onPlayStage: (Int) -> Unit,
+    onPlayEndless: () -> Unit = {},
     onUnlockStageViaAd: (Int) -> Unit = {},
     onOpenRecords: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit = {},
+    onOpenAdPrivacyOptions: () -> Unit = {},
     onToggleSound: (Boolean) -> Unit,
     onUpdateDisplayName: (String) -> Unit
 ) {
     val context = LocalContext.current
     val profile = (profileState as? UiState.Success)?.data
     val stages = (stagesState as? UiState.Success)?.data.orEmpty()
+    val progressByStage = remember(stages) { stages.associateBy { it.stageNumber.toInt() } }
     val highestUnlocked = (profile?.highestUnlockedStage ?: 1L).toInt().coerceIn(1, StageDefinitions.TOTAL_STAGES)
     val clearedStagesCount = stages.count { it.completed }
+    val totalDeaths = maxOf(profile?.totalDeaths ?: 0L, stages.sumOf { it.deaths })
     val soundEnabled = profile?.soundEnabled ?: true
     val playerName = profile?.displayName
         ?.takeIf { !it.equals("Shadow Runner", ignoreCase = true) && it.isNotBlank() }
@@ -195,7 +160,15 @@ fun WorldMapScreen(
     LaunchedEffect(selectedWorld) {
         worldListState.animateScrollToItem(selectedWorld)
     }
-    val worldStartStage = selectedWorld * 10
+
+    val activeBiome = WorldBiomes.forWorldIndex(selectedWorld)
+    val islandPalette = remember(selectedWorld) { IslandPalettes.forWorld(selectedWorld) }
+    val worldStartStage = selectedWorld * 10 + 1
+    val worldStages = remember(selectedWorld) {
+        (worldStartStage until worldStartStage + 10).map { StageDefinitions.getStage(it) }
+    }
+    val frontierStageDef = remember(highestUnlocked) { StageDefinitions.getStage(highestUnlocked) }
+
     var showSettings by remember { mutableStateOf(false) }
     var pendingAdUnlockStage by remember { mutableStateOf<Int?>(null) }
     val isAdReady by (rewardedAdManager?.isAdReady?.collectAsStateWithLifecycle()
@@ -211,527 +184,656 @@ fun WorldMapScreen(
         }
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "menu_anim")
-    val arrowBounce by infiniteTransition.animateFloat(
-        initialValue = -5f,
-        targetValue = 3f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 520),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "arrow_bounce"
-    )
-    val skyAnim by infiniteTransition.animateFloat(
+    val infiniteTransition = rememberInfiniteTransition(label = "island_map_anim")
+    val bounceVal by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 14000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "sky_anim"
-    )
-    val glowPulse by infiniteTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900),
+            animation = tween(durationMillis = 820, easing = EaseInOutSine),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "frontier_glow"
+        label = "door_bounce"
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF14275E),
-                        Color(0xFF6B1839),
-                        Color(0xFFA82722),
-                        Color(0xFF3E0715)
-                    )
+    // Continuous smooth clock for 3D levitation, drifting clouds, and ambient particles
+    var mapTimeSec by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        var lastNanos = 0L
+        val wrapPeriod = (PI * 200.0).toFloat()
+        while (true) {
+            withFrameNanos { now ->
+                if (lastNanos != 0L) {
+                    val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                    mapTimeSec = (mapTimeSec + dt) % wrapPeriod
+                }
+                lastNanos = now
+            }
+        }
+    }
+
+    // 3D perspective flip + bounce spring whenever switching between worlds
+    var previousWorld by remember { mutableIntStateOf(selectedWorld) }
+    val worldTiltX = remember { Animatable(0f) }
+    val worldTiltY = remember { Animatable(0f) }
+    val worldScale = remember { Animatable(1f) }
+    val doorsReveal = remember { Animatable(1f) }
+    LaunchedEffect(selectedWorld) {
+        val dir = if (selectedWorld >= previousWorld) 1f else -1f
+        previousWorld = selectedWorld
+        worldTiltX.snapTo(14f)
+        worldTiltY.snapTo(18f * dir)
+        worldScale.snapTo(0.88f)
+        doorsReveal.snapTo(0f)
+        launch {
+            worldTiltX.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
+            )
+        }
+        launch {
+            worldTiltY.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
+            )
+        }
+        launch {
+            worldScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+            )
+        }
+        launch {
+            doorsReveal.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 560, easing = EaseInOutSine)
+            )
+        }
+    }
+
+    val mainBobPx = sin(mapTimeSec * 1.15f) * 5.5f
+    val tombBobPx = sin(mapTimeSec * 1.35f + 1.8f) * 7f
+    val portalBobPx = sin(mapTimeSec * 1.25f + 3.4f) * 6.5f
+
+    fun handleStageClick(stageNumber: Int) {
+        when {
+            stageNumber <= highestUnlocked -> onPlayStage(stageNumber)
+            stageNumber == highestUnlocked + 1 && rewardedAdManager != null -> {
+                pendingAdUnlockStage = stageNumber
+            }
+            else -> scope.launch {
+                snackbarHostState.showSnackbar(
+                    "Clear Level ${stageNumber - 1} to unlock Level $stageNumber!"
                 )
-            )
-    ) {
-        // Atmospheric Sunset Radial Glow + Sculpted Pixel Clouds + Ember Sparks
+            }
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Restore our bright joyful 2D cartoon sky & landscape backdrop!
+        CartoonWorldBackdrop(
+            biomeTint = activeBiome.accent,
+            tintAlpha = if (selectedWorld == 0) 0f else 0.14f
+        )
+
+        // Subtle fluffy white cartoon cloud puffs + unique per-world floating sky particles
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFFE85A2A).copy(alpha = 0.34f),
-                        Color.Transparent
-                    ),
-                    center = Offset(size.width * 0.50f, size.height * 0.54f),
-                    radius = size.maxDimension * 0.52f
-                ),
-                size = size
-            )
-            drawMenuAtmosphere(
-                width = size.width,
-                height = size.height,
-                anim = skyAnim
-            )
+            drawEdgeFramingClouds(palette = islandPalette, timeSec = mapTimeSec)
+            drawIslandAmbientParticles(worldIndex = selectedWorld, timeSec = mapTimeSec)
         }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .navigationBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 4.dp)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top Header: Royal Navy Player/Star badges (Left), Game Logo Crest (Center), Sound (Right)
+            // 1. Minimal Floating Cartoon Top Bar (unobstructed view of the floating island!)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Top-left Star Score Badge in Royal Navy & Gold
+                // Left: Icon crest + compact W1-W10 pill bar
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    modifier = Modifier
-                        .background(
-                            Brush.verticalGradient(listOf(HudNavyBg, HudNavyBorder)),
-                            RoundedCornerShape(9.dp)
-                        )
-                        .border(2.dp, DoorGoldFrame, RoundedCornerShape(9.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Star,
-                        contentDescription = null,
-                        tint = HudGoldStar,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = "$clearedStagesCount / ${StageDefinitions.TOTAL_STAGES}",
-                        fontFamily = BodySansFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        color = Color.White,
-                        maxLines = 1
-                    )
-                }
-
-                // Top-right 3D Green-to-Black Audio Button
-                PressGreenIconButton(
-                    onClick = { onToggleSound(soundEnabled) },
-                    modifier = Modifier.testTag("sound_toggle_button")
-                ) {
-                    Icon(
-                        imageVector = if (soundEnabled) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff,
-                        contentDescription = stringResource(
-                            if (soundEnabled) R.string.sound_on_cd else R.string.sound_off_cd
-                        )
-                    )
-                }
-            }
-
-            // Scrollable World Switcher Strip for Levels 1–100 (Green default -> Black pressed)
-            LazyRow(
-                state = worldListState,
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                items(10) { wIdx ->
-                    val startLvl = wIdx * 10 + 1
-                    val endLvl = startLvl + 9
-                    val isSelected = selectedWorld == wIdx
-                    val isWorldUnlocked = highestUnlocked >= startLvl
-                    WorldRangeTabPill(
-                        label = "$startLvl–$endLvl",
-                        isSelected = isSelected,
-                        isLocked = !isWorldUnlocked,
-                        isHardcore = wIdx >= 5,
-                        tag = "world_tab_${wIdx + 1}",
-                        onClick = { selectedWorld = wIdx }
-                    )
-                }
-            }
-
-            // Centerpiece Lush Floating Island Stage Map
-            BoxWithConstraints(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                val mapWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
-                val mapHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
-
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val w = size.width
-                    val h = size.height
-
-                    // Soft floating island drop shadow
-                    drawOval(
-                        color = CrimsonAbyss.copy(alpha = 0.55f),
-                        topLeft = Offset(w * 0.09f, h * 0.78f),
-                        size = Size(w * 0.82f, h * 0.16f)
-                    )
-
-                    // Rounded-stepped 3D Island Silhouette
-                    val topPts = listOf(
-                        Offset(w * 0.05f, h * 0.48f),
-                        Offset(w * 0.09f, h * 0.25f),
-                        Offset(w * 0.22f, h * 0.14f),
-                        Offset(w * 0.42f, h * 0.09f),
-                        Offset(w * 0.65f, h * 0.12f),
-                        Offset(w * 0.85f, h * 0.20f),
-                        Offset(w * 0.94f, h * 0.46f),
-                        Offset(w * 0.90f, h * 0.71f),
-                        Offset(w * 0.74f, h * 0.81f),
-                        Offset(w * 0.48f, h * 0.84f),
-                        Offset(w * 0.21f, h * 0.80f),
-                        Offset(w * 0.08f, h * 0.68f)
-                    )
-
-                    val cliffDepth = h * 0.12f
-                    val deepLip = h * 0.045f
-
-                    val deepShadowPath = Path().apply {
-                        moveTo(topPts[0].x, topPts[0].y)
-                        for (i in listOf(11, 10, 9, 8, 7, 6)) lineTo(topPts[i].x, topPts[i].y)
-                        for (i in listOf(6, 7, 8, 9, 10, 11, 0)) lineTo(topPts[i].x, topPts[i].y + cliffDepth + deepLip)
-                        close()
-                    }
-                    val cliffMidPath = Path().apply {
-                        moveTo(topPts[0].x, topPts[0].y)
-                        for (i in listOf(11, 10, 9, 8, 7, 6)) lineTo(topPts[i].x, topPts[i].y)
-                        for (i in listOf(6, 7, 8, 9, 10, 11, 0)) lineTo(topPts[i].x, topPts[i].y + cliffDepth)
-                        close()
-                    }
-                    val islandTopPath = Path().apply {
-                        topPts.forEachIndexed { idx, pt ->
-                            if (idx == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y)
-                        }
-                        close()
-                    }
-
-                    drawPath(deepShadowPath, IslandCliffDeep)
-                    drawPath(cliffMidPath, IslandCliffMid)
-                    drawPath(
-                        islandTopPath,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(IslandHighlight, IslandGold)
-                        )
-                    )
-                    drawPath(islandTopPath, DoorGoldShadow, style = Stroke(width = 3.5f))
-
-                    // Cliff rock cracks & highlights
-                    for (i in 0..9) {
-                        val sx = w * (0.12f + i * 0.082f)
-                        val sy = h * (0.78f + (i % 2) * 0.03f)
-                        drawRoundRect(
-                            color = IslandCliffDeep.copy(alpha = 0.65f),
-                            topLeft = Offset(sx, sy),
-                            size = Size(10f, 8f),
-                            cornerRadius = CornerRadius(3f, 3f)
-                        )
-                    }
-
-                    // Lush green grass tufts along upper island ridges
-                    drawGrassTuft(w * 0.14f, h * 0.22f)
-                    drawGrassTuft(w * 0.36f, h * 0.12f)
-                    drawGrassTuft(w * 0.59f, h * 0.14f)
-                    drawGrassTuft(w * 0.78f, h * 0.20f)
-
-                    // Rich layered pixel trees & rocks
-                    val treeScale = (h / 210f).coerceIn(0.85f, 1.45f)
-                    drawLushPixelTree(w * 0.10f, h * 0.62f, treeScale)
-                    drawLushPixelTree(w * 0.29f, h * 0.19f, treeScale * 0.92f)
-                    drawLushPixelTree(w * 0.44f, h * 0.44f, treeScale * 0.88f)
-                    drawLushPixelTree(w * 0.66f, h * 0.79f, treeScale * 0.95f)
-                    drawLushPixelTree(w * 0.75f, h * 0.22f, treeScale)
-
-                    drawPixelRock(w * 0.23f, h * 0.74f)
-                    drawPixelRock(w * 0.54f, h * 0.50f)
-                    drawPixelRock(w * 0.79f, h * 0.75f)
-
-                    // Winding Dashed Trail connecting 1 -> 2 -> ... -> 10
-                    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 9f), 0f)
-                    for (i in 0 until MapNodes.lastIndex) {
-                        val a = MapNodes[i]
-                        val b = MapNodes[i + 1]
-                        val p1 = Offset(w * a.xFraction, h * a.yFraction)
-                        val p2 = Offset(w * b.xFraction, h * b.yFraction)
-                        val targetStageNum = worldStartStage + b.stageNumber
-                        val unlockedTrail = targetStageNum <= highestUnlocked
-                        val path = Path().apply {
-                            moveTo(p1.x, p1.y)
-                            val midX = (p1.x + p2.x) / 2f
-                            val ctrlY = if (i % 2 == 0) minOf(p1.y, p2.y) - 12f else maxOf(p1.y, p2.y) + 12f
-                            quadraticTo(midX, ctrlY, p2.x, p2.y)
-                        }
-                        if (unlockedTrail) {
-                            drawPath(
-                                path = path,
-                                color = HudGoldStar.copy(alpha = 0.5f),
-                                style = Stroke(width = 8f, pathEffect = dashEffect)
-                            )
-                        }
-                        drawPath(
-                            path = path,
-                            color = if (unlockedTrail) IslandCliffDeep else DoorLockedBrown.copy(alpha = 0.55f),
-                            style = Stroke(width = 4.5f, pathEffect = dashEffect)
-                        )
-                    }
-
-                    // Detailed Stone Pixel Castle Fortress at the end of each World
-                    drawDetailedPixelCastle(
-                        cx = w * 0.885f,
-                        bottomY = h * 0.54f,
-                        scale = (h / 195f).coerceIn(0.85f, 1.5f),
-                        flagWave = sin(skyAnim * Math.PI.toFloat() * 14f)
-                    )
-                }
-
-                // 3D Beveled Stage Medallions for current World (1..50)
-                val nodePxSize = with(LocalDensity.current) { 52.dp.toPx() }
-                MapNodes.forEach { node ->
-                    val actualStageNumber = worldStartStage + node.stageNumber
-                    val stageProg = stages.firstOrNull { it.stageNumber.toInt() == actualStageNumber }
-                    val isUnlocked = actualStageNumber <= highestUnlocked
-                    val isCleared = stageProg?.completed == true
-                    val isCurrentFrontier = actualStageNumber == highestUnlocked && !isCleared
-
                     Box(
-                        contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .offset {
-                                IntOffset(
-                                    x = (mapWidthPx * node.xFraction - nodePxSize / 2f).roundToInt(),
-                                    y = (mapHeightPx * node.yFraction - nodePxSize / 2f).roundToInt()
-                                )
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(islandPalette.ink, RoundedCornerShape(12.dp))
+                            .padding(2.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_last_run_icon_1798430592114),
+                            contentDescription = stringResource(R.string.game_title),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer(scaleX = 1.18f, scaleY = 1.18f)
+                        )
+                    }
+
+                    LazyRow(
+                        state = worldListState,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        contentPadding = PaddingValues(end = 6.dp)
+                    ) {
+                        items(10) { idx ->
+                            val isSelected = idx == selectedWorld
+                            val isWorldLocked = idx * 10 + 1 > highestUnlocked
+                            val clearedInTab = (idx * 10 + 1..idx * 10 + 10).count { progressByStage[it]?.completed == true }
+                            val isWorldComplete = clearedInTab == 10
+                            val chipLip = when {
+                                isSelected -> CartoonPalette.GoldLip
+                                isWorldComplete -> CartoonPalette.GreenLip
+                                isWorldLocked -> CartoonPalette.SlateLip
+                                else -> CartoonPalette.CreamDeep
                             }
-                            .size(52.dp)
-                            .minimumInteractiveComponentSize()
-                            .testTag("stage_button_$actualStageNumber")
-                            .clickable {
-                                if (isUnlocked) {
-                                    onPlayStage(actualStageNumber)
-                                } else if (actualStageNumber == highestUnlocked + 1 && rewardedAdManager != null) {
-                                    pendingAdUnlockStage = actualStageNumber
-                                } else {
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar(
-                                            "Clear Level ${actualStageNumber - 1} to unlock Level $actualStageNumber!"
+                            val chipFace = when {
+                                isSelected -> CartoonPalette.GoldTop
+                                isWorldComplete -> CartoonPalette.GreenTop
+                                isWorldLocked -> CartoonPalette.SlateBottom
+                                else -> CartoonPalette.Cream
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .height(34.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(CartoonPalette.Ink, RoundedCornerShape(50))
+                                    .padding(2.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(chipLip, RoundedCornerShape(50))
+                                    .padding(bottom = if (isSelected) 3.dp else 2.dp)
+                                    .background(chipFace, RoundedCornerShape(50))
+                                    .clickable { selectedWorld = idx }
+                                    .padding(horizontal = 10.dp)
+                                    .testTag("world_tab_${idx + 1}"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    when {
+                                        isWorldLocked -> Icon(
+                                            imageVector = Icons.Filled.Lock,
+                                            contentDescription = "Locked world",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                        isWorldComplete -> Icon(
+                                            imageVector = Icons.Filled.Check,
+                                            contentDescription = "World cleared",
+                                            tint = CartoonPalette.Ink,
+                                            modifier = Modifier.size(12.dp)
                                         )
                                     }
-                                }
-                            }
-                    ) {
-                        // Pulsing golden halo on frontier level
-                        if (isCurrentFrontier) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                drawCircle(
-                                    color = HudGoldStar.copy(alpha = glowPulse * 0.6f),
-                                    radius = size.minDimension * 0.55f
-                                )
-                            }
-                        }
-
-                        // Bouncing red pointer arrow above active stage
-                        if (isCurrentFrontier) {
-                            Canvas(
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .offset(y = (-11 + arrowBounce).dp)
-                                    .size(width = 18.dp, height = 14.dp)
-                            ) {
-                                val pw = size.width
-                                val ph = size.height
-                                val arrow = Path().apply {
-                                    moveTo(pw * 0.34f, 0f)
-                                    lineTo(pw * 0.66f, 0f)
-                                    lineTo(pw * 0.66f, ph * 0.50f)
-                                    lineTo(pw, ph * 0.50f)
-                                    lineTo(pw * 0.50f, ph)
-                                    lineTo(0f, ph * 0.50f)
-                                    lineTo(pw * 0.34f, ph * 0.50f)
-                                    close()
-                                }
-                                drawPath(arrow, SpikeBrightRed)
-                                drawPath(arrow, Color.White, style = Stroke(width = 1.8f))
-                            }
-                        }
-
-                        val tileTop = when {
-                            isCurrentFrontier -> HudGoldStar
-                            isCleared -> Color(0xFF28D166)
-                            isUnlocked -> DoorGoldFrame
-                            else -> TombstoneGrey
-                        }
-                        val tileBottom = when {
-                            isCurrentFrontier -> DoorGoldFrame
-                            isCleared -> ArcadeGreen
-                            isUnlocked -> DirtBodyOrange
-                            else -> Color(0xFF5D6369)
-                        }
-                        val tileLip = when {
-                            isCurrentFrontier -> IslandCliffDeep
-                            isCleared -> ArcadeGreenDeep
-                            isUnlocked -> IslandCliffDeep
-                            else -> TombstoneDark
-                        }
-                        val tileBorder = when {
-                            isCurrentFrontier -> Color.White
-                            isCleared -> ArcadeGreenBright
-                            isUnlocked -> IslandHighlight
-                            else -> Color(0xFF9CA3AF)
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(tileLip, RoundedCornerShape(10.dp))
-                                .padding(bottom = 4.dp)
-                                .background(
-                                    brush = Brush.verticalGradient(listOf(tileTop, tileBottom)),
-                                    shape = RoundedCornerShape(9.dp)
-                                )
-                                .border(2.dp, tileBorder, RoundedCornerShape(9.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (!isUnlocked) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Lock,
-                                        contentDescription = null,
-                                        tint = Color.White.copy(alpha = 0.85f),
-                                        modifier = Modifier.size(11.dp)
-                                    )
                                     Text(
-                                        text = "$actualStageNumber",
-                                        fontFamily = BodySansFamily,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = if (actualStageNumber >= 100) 10.sp else 12.sp,
-                                        lineHeight = 13.sp,
-                                        color = Color.White,
-                                        maxLines = 1
+                                        text = "W${idx + 1}",
+                                        fontFamily = CartoonDisplayFamily,
+                                        fontSize = 12.sp,
+                                        color = if (isWorldLocked) Color.White else CartoonPalette.Ink
                                     )
                                 }
-                            } else {
-                                Text(
-                                    text = "$actualStageNumber",
-                                    fontFamily = BodySansFamily,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = if (actualStageNumber >= 100) 13.sp else 15.sp,
-                                    color = if (isCurrentFrontier) SilhouetteBlack else Color.White,
-                                    maxLines = 1
-                                )
                             }
                         }
+                    }
+                }
 
-                        // Tiny gold star corner badge on cleared stages
+                // Right: Star pill + Records + Settings + Sound toggle
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CartoonPill(
+                        containerColor = CartoonPalette.Cream,
+                        borderColor = islandPalette.ink,
+                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Star,
+                            contentDescription = "Cleared stages",
+                            tint = CartoonPalette.GoldBottom,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "$clearedStagesCount/100",
+                            fontFamily = CartoonDisplayFamily,
+                            fontSize = 13.sp,
+                            color = CartoonPalette.TextDark
+                        )
+                    }
+
+                    CartoonIconButton(
+                        onClick = onOpenRecords,
+                        topColor = CartoonPalette.BlueTop,
+                        bottomColor = CartoonPalette.BlueBottom,
+                        lipColor = CartoonPalette.BlueLip,
+                        modifier = Modifier.testTag("records_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.EmojiEvents,
+                            contentDescription = stringResource(R.string.records_label),
+                            tint = CartoonPalette.GoldTop,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+
+                    CartoonIconButton(
+                        onClick = { showSettings = true },
+                        topColor = CartoonPalette.PurpleTop,
+                        bottomColor = CartoonPalette.PurpleBottom,
+                        lipColor = CartoonPalette.PurpleLip,
+                        modifier = Modifier.testTag("settings_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = stringResource(R.string.settings_btn),
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+
+                    CartoonIconButton(
+                        onClick = { onToggleSound(soundEnabled) },
+                        topColor = if (soundEnabled) CartoonPalette.GreenTop else CartoonPalette.CoralTop,
+                        bottomColor = if (soundEnabled) CartoonPalette.GreenBottom else CartoonPalette.CoralBottom,
+                        lipColor = if (soundEnabled) CartoonPalette.GreenLip else CartoonPalette.CoralLip,
+                        modifier = Modifier.testTag("sound_toggle_button")
+                    ) {
+                        Icon(
+                            imageVector = if (soundEnabled) {
+                                Icons.AutoMirrored.Filled.VolumeUp
+                            } else {
+                                Icons.AutoMirrored.Filled.VolumeOff
+                            },
+                            contentDescription = if (soundEnabled) "Mute sound" else "Enable sound",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+
+            // 2. ICONIC 2D CARTOON FLOATING ADVENTURE ISLAND with 3D levitation & swipe-to-switch-world!
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .pointerInput(Unit) {
+                        var dragAccum = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { dragAccum = 0f },
+                            onHorizontalDrag = { _, dragAmount -> dragAccum += dragAmount },
+                            onDragEnd = {
+                                if (dragAccum < -90f) {
+                                    selectedWorld = (selectedWorld + 1) % 10
+                                } else if (dragAccum > 90f) {
+                                    selectedWorld = (selectedWorld + 9) % 10
+                                }
+                            }
+                        )
+                    }
+                    .graphicsLayer {
+                        cameraDistance = 14f * density
+                        rotationX = worldTiltX.value + sin(mapTimeSec * 0.55f) * 1.3f
+                        rotationY = worldTiltY.value + sin(mapTimeSec * 0.42f + 1.1f) * 1.1f
+                        scaleX = worldScale.value
+                        scaleY = worldScale.value
+                    }
+            ) {
+                val mapW = constraints.maxWidth.toFloat()
+                val mapH = constraints.maxHeight.toFloat()
+
+                // Island landmass + winding dirt paths + 3D biome props + two floating side islands
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawFloatingAdventureIsland(
+                        palette = islandPalette,
+                        highestUnlocked = highestUnlocked,
+                        worldStartStage = worldStartStage,
+                        timeSec = mapTimeSec,
+                        worldIndex = selectedWorld
+                    )
+                }
+
+                // Wooden framed Signboard with live X/10 progress bar (synced with mainBobPx!)
+                val worldClearedCount = worldStages.count { progressByStage[it.number]?.completed == true }
+                Box(
+                    modifier = Modifier
+                        .offset(
+                            x = maxWidth * 0.42f - 84.dp,
+                            y = maxHeight * 0.11f - 16.dp
+                        )
+                        .graphicsLayer {
+                            translationY = mainBobPx
+                            cameraDistance = 12f * density
+                            rotationX = sin(mapTimeSec * 1.4f) * 3f
+                        }
+                        .width(168.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(islandPalette.ink, RoundedCornerShape(10.dp))
+                        .padding(2.4.dp)
+                        .clip(RoundedCornerShape(7.6.dp))
+                        .background(CartoonPalette.CreamDeep, RoundedCornerShape(7.6.dp))
+                        .padding(bottom = 3.dp)
+                        .clip(RoundedCornerShape(7.6.dp))
+                        .background(islandPalette.signBg)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "${activeBiome.badge} • ${activeBiome.name}",
+                            fontFamily = CartoonDisplayFamily,
+                            fontSize = 11.sp,
+                            letterSpacing = 0.5.sp,
+                            color = islandPalette.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            CartoonStripedProgressBar(
+                                progress = worldClearedCount / 10f,
+                                modifier = Modifier.weight(1f),
+                                height = 8.dp,
+                                trackColor = Color(0xFFCBD5E1),
+                                stripeShift = mapTimeSec * 28f
+                            )
+                            Text(
+                                text = "$worldClearedCount/10",
+                                fontFamily = CartoonDisplayFamily,
+                                fontSize = 9.sp,
+                                color = islandPalette.ink
+                            )
+                        }
+                    }
+                }
+
+                // 10 Interactive Arched Cartoon Level Doorways
+                worldStages.forEachIndexed { idx, stageDef ->
+                    val anchor = ISLAND_DOOR_ANCHORS[idx]
+                    val isBoss = stageDef.number % 10 == 0
+                    val isUnlocked = stageDef.number <= highestUnlocked
+                    val isCleared = progressByStage[stageDef.number]?.completed == true
+                    val isFrontier = stageDef.number == highestUnlocked && !isCleared
+                    val canUnlockWithAd = stageDef.number == highestUnlocked + 1 && rewardedAdManager != null
+                    val doorSizeDp = if (isBoss) 68.dp else 52.dp
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val isPressed by interactionSource.collectIsPressedAsState()
+
+                    // Staggered 3D pop-in progress per door (0 -> 1) when switching worlds
+                    val doorStart = idx * 0.055f
+                    val doorLocal = ((doorsReveal.value - doorStart) / (1f - doorStart * 0.8f)).coerceIn(0f, 1f)
+                    val doorPopScale = 0.65f + 0.35f * doorLocal
+                    val doorPopRotX = (1f - doorLocal) * 38f
+
+                    Box(
+                        modifier = Modifier
+                            .offset(
+                                x = maxWidth * anchor.x - doorSizeDp / 2,
+                                y = maxHeight * anchor.y - doorSizeDp / 2
+                            )
+                            .size(doorSizeDp)
+                            .minimumInteractiveComponentSize()
+                            .graphicsLayer {
+                                cameraDistance = 12f * density
+                                translationY = mainBobPx + (1f - doorLocal) * 14f
+                                rotationX = doorPopRotX
+                                val baseScale = when {
+                                    isPressed -> 0.88f
+                                    isFrontier -> 1.04f + bounceVal * 0.05f
+                                    else -> 1f
+                                }
+                                scaleX = baseScale * doorPopScale
+                                scaleY = baseScale * doorPopScale
+                                alpha = (0.35f + 0.65f * doorLocal).coerceIn(0f, 1f)
+                            }
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = LocalIndication.current,
+                                onClick = { handleStageClick(stageDef.number) }
+                            )
+                            .testTag("stage_button_${stageDef.number}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            drawArchedDoorway(
+                                palette = islandPalette,
+                                isBoss = isBoss,
+                                isCleared = isCleared,
+                                isFrontier = isFrontier,
+                                isUnlocked = isUnlocked,
+                                canUnlockWithAd = canUnlockWithAd,
+                                bounceOffset = if (isFrontier) -bounceVal * 7f else 0f
+                            )
+                        }
+
+                        // Small status badge on cleared or ad-unlock doors
                         if (isCleared) {
-                            Icon(
-                                imageVector = Icons.Filled.Star,
-                                contentDescription = null,
-                                tint = HudGoldStar,
+                            Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .offset(x = (-2).dp, y = 2.dp)
-                                    .size(13.dp)
+                                    .size(17.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                                    .border(1.5.dp, islandPalette.ink, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = "Cleared",
+                                    tint = CartoonPalette.GreenLip,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                            }
+                        } else if (canUnlockWithAd) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(CartoonPalette.GoldTop)
+                                    .border(1.2.dp, islandPalette.ink, RoundedCornerShape(50))
+                                    .padding(horizontal = 4.dp, vertical = 1.dp)
+                            ) {
+                                Text(
+                                    text = "AD",
+                                    fontFamily = CartoonDisplayFamily,
+                                    fontSize = 8.sp,
+                                    color = islandPalette.ink
+                                )
+                            }
+                        }
+
+                        // Compact level number badge nestled cleanly at base of arch
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .offset(y = 5.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    when {
+                                        isFrontier -> CartoonPalette.GoldTop
+                                        isCleared -> CartoonPalette.GreenTop
+                                        isBoss -> CartoonPalette.CoralTop
+                                        isUnlocked -> CartoonPalette.Cream
+                                        else -> islandPalette.doorDark
+                                    }
+                                )
+                                .border(1.4.dp, islandPalette.ink, RoundedCornerShape(50))
+                                .padding(horizontal = 5.dp, vertical = 0.5.dp)
+                        ) {
+                            Text(
+                                text = stageDef.number.toString(),
+                                fontFamily = CartoonDisplayFamily,
+                                fontSize = if (isBoss) 10.sp else 9.sp,
+                                color = if (isUnlocked || isCleared || isFrontier) islandPalette.ink else Color.White
                             )
                         }
                     }
                 }
-            }
 
-            // Bottom 3D Arcade Action Bar: LEADERBOARD | PLAY | SETTINGS
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                PressGreenButton(
-                    onClick = onOpenRecords,
-                    darkVariant = true,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                // Top-Right Floating Mini-Island Content: Tombstone Death Counter (synced with tombBobPx!)
+                Column(
                     modifier = Modifier
-                        .height(48.dp)
-                        .testTag("records_button")
+                        .offset(
+                            x = maxWidth * 0.86f - 28.dp,
+                            y = maxHeight * 0.19f - 30.dp
+                        )
+                        .graphicsLayer {
+                            translationY = tombBobPx
+                            rotationZ = sin(mapTimeSec * 1.1f) * 2.5f
+                        }
+                        .width(56.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.EmojiEvents,
-                        contentDescription = null,
-                        tint = HudGoldStar,
-                        modifier = Modifier.size(19.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Canvas(modifier = Modifier.size(30.dp)) {
+                        drawTombstoneSkull()
+                    }
                     Text(
-                        text = stringResource(R.string.leaderboard_btn),
-                        style = MaterialTheme.typography.labelLarge
+                        text = totalDeaths.toString(),
+                        fontFamily = CartoonDisplayFamily,
+                        fontSize = 14.sp,
+                        color = islandPalette.ink,
+                        textAlign = TextAlign.Center
                     )
                 }
 
-                PressGreenButton(
-                    onClick = { onPlayStage(highestUnlocked) },
-                    contentPadding = PaddingValues(horizontal = 36.dp, vertical = 6.dp),
+                // Bottom-Right Floating Mini-Island Content: Glowing Blue Next-World Arrow Portal (synced with portalBobPx!)
+                val nextWorldIdx = (selectedWorld + 1) % 10
+                val portalShape = RoundedCornerShape(14.dp)
+                Box(
                     modifier = Modifier
-                        .height(50.dp)
-                        .testTag("play_active_stage_button")
+                        .offset(
+                            x = maxWidth * 0.86f - 30.dp,
+                            y = maxHeight * 0.79f - 22.dp
+                        )
+                        .minimumInteractiveComponentSize()
+                        .size(width = 60.dp, height = 42.dp)
+                        .graphicsLayer {
+                            cameraDistance = 12f * density
+                            translationY = portalBobPx
+                            val ps = 1f + bounceVal * 0.05f
+                            scaleX = ps
+                            scaleY = ps
+                            rotationY = sin(mapTimeSec * 2.2f) * 8f
+                        }
+                        .clip(portalShape)
+                        .background(islandPalette.ink, portalShape)
+                        .padding(2.5.dp)
+                        .clip(RoundedCornerShape(11.5.dp))
+                        .background(
+                            Brush.verticalGradient(listOf(islandPalette.portalTop, islandPalette.portalBottom))
+                        )
+                        .clickable { selectedWorld = nextWorldIdx }
+                        .testTag("next_world_portal"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Next World W${nextWorldIdx + 1}",
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+
+            // 3. Clean Centered PLAY CTA right above the Banner Ad
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CartoonButton(
+                    onClick = { onPlayStage(highestUnlocked) },
+                    topColor = CartoonPalette.GreenTop,
+                    bottomColor = CartoonPalette.GreenBottom,
+                    lipColor = CartoonPalette.GreenLip,
+                    modifier = Modifier
+                        .widthIn(min = 240.dp, max = 420.dp)
+                        .fillMaxWidth(0.56f)
+                        .height(48.dp)
+                        .graphicsLayer {
+                            val s = 1f + bounceVal * 0.018f
+                            scaleX = s
+                            scaleY = s
+                        }
+                        .testTag("play_main_button")
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PlayArrow,
                         contentDescription = null,
-                        modifier = Modifier.size(26.dp)
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(R.string.play_btn),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.ExtraBold
+                    CartoonOutlinedText(
+                        text = "PLAY • LVL $highestUnlocked",
+                        fontSize = 17.sp,
+                        strokeWidth = 5.5f,
+                        letterSpacing = 0.8.sp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.Black.copy(alpha = 0.22f))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = frontierStageDef.name,
+                            fontFamily = CartoonBodyFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 9.sp,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                    )
-                }
-
-                PressGreenButton(
-                    onClick = { showSettings = true },
-                    darkVariant = true,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                    modifier = Modifier
-                        .height(48.dp)
-                        .testTag("settings_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Settings,
-                        contentDescription = null,
-                        modifier = Modifier.size(19.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.settings_btn),
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                    }
                 }
             }
 
+            // 4. Non-overlapping Responsive Adaptive Banner Ad
             AnchoredAdaptiveBannerAd(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp)
+                modifier = Modifier.fillMaxWidth()
             )
         }
 
         if (showSettings) {
-            SettingsModal(
+            CartoonSettingsModal(
                 currentName = playerName,
                 soundEnabled = soundEnabled,
+                privacyOptionsRequired = privacyOptionsRequired,
                 onToggleSound = { onToggleSound(soundEnabled) },
+                onPlayEndless = {
+                    showSettings = false
+                    onPlayEndless()
+                },
                 onOpenPrivacyPolicy = {
                     showSettings = false
                     onOpenPrivacyPolicy()
+                },
+                onOpenAdPrivacyOptions = {
+                    showSettings = false
+                    onOpenAdPrivacyOptions()
                 },
                 onSaveAndClose = { updatedName ->
                     onUpdateDisplayName(updatedName)
@@ -742,7 +844,7 @@ fun WorldMapScreen(
 
         val unlockTarget = pendingAdUnlockStage
         if (unlockTarget != null && rewardedAdManager != null) {
-            UnlockStageAdModal(
+            CartoonUnlockStageAdModal(
                 stageNumber = unlockTarget,
                 isAdReady = isAdReady,
                 onWatchAd = {
@@ -758,15 +860,11 @@ fun WorldMapScreen(
                             },
                             onNotReady = { msg ->
                                 pendingAdUnlockStage = null
-                                scope.launch {
-                                    snackbarHostState.showSnackbar(msg)
-                                }
+                                scope.launch { snackbarHostState.showSnackbar(msg) }
                             },
                             onClosedWithoutReward = { msg ->
                                 pendingAdUnlockStage = null
-                                scope.launch {
-                                    snackbarHostState.showSnackbar(msg)
-                                }
+                                scope.launch { snackbarHostState.showSnackbar(msg) }
                             }
                         )
                     }
@@ -780,508 +878,233 @@ fun WorldMapScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(bottom = 120.dp)
+                .padding(bottom = 110.dp)
         )
     }
 }
 
 @Composable
-private fun WorldRangeTabPill(
-    label: String,
-    isSelected: Boolean,
-    isLocked: Boolean,
-    isHardcore: Boolean,
-    tag: String,
-    onClick: () -> Unit
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    val faceTop = when {
-        isPressed -> SilhouetteBlack
-        isSelected -> Color(0xFF28D166)
-        else -> ArcadeGreenDark
-    }
-    val faceBottom = when {
-        isPressed -> SilhouetteBlack
-        isSelected -> ArcadeGreen
-        else -> ArcadeGreenDeep
-    }
-    val borderColor = when {
-        isPressed -> ArcadeGreenBright
-        isSelected -> HudGoldStar
-        isHardcore -> SpikeBrightRed.copy(alpha = 0.8f)
-        else -> ArcadeGreenBright.copy(alpha = 0.55f)
-    }
-    val textColor = when {
-        isPressed -> ArcadeGreenBright
-        isSelected -> Color.White
-        else -> CreamText.copy(alpha = 0.9f)
-    }
-
-    // 48.dp touch target wrapping a sleek 33.dp pill so the island gets maximum space
-    Box(
-        modifier = Modifier
-            .height(44.dp)
-            .minimumInteractiveComponentSize()
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            )
-            .testTag(tag),
-        contentAlignment = Alignment.Center
-    ) {
-        val shape = RoundedCornerShape(8.dp)
-        Box(
-            modifier = Modifier
-                .height(33.dp)
-                .clip(shape)
-                .background(ArcadeGreenDeep, shape)
-                .padding(bottom = if (isPressed) 0.dp else 3.dp)
-                .padding(top = if (isPressed) 2.dp else 0.dp)
-                .background(
-                    brush = Brush.verticalGradient(listOf(faceTop, faceBottom)),
-                    shape = shape
-                )
-                .border(BorderStroke(1.8.dp, borderColor), shape)
-                .padding(horizontal = 11.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (isLocked) {
-                    Icon(
-                        imageVector = Icons.Filled.Lock,
-                        contentDescription = null,
-                        tint = if (isHardcore && !isPressed) CoralTitle else textColor,
-                        modifier = Modifier.size(11.dp)
-                    )
-                } else if (isHardcore) {
-                    Icon(
-                        imageVector = Icons.Filled.Bolt,
-                        contentDescription = null,
-                        tint = HudGoldStar,
-                        modifier = Modifier.size(13.dp)
-                    )
-                } else if (isSelected) {
-                    Icon(
-                        imageVector = Icons.Filled.Star,
-                        contentDescription = null,
-                        tint = HudGoldStar,
-                        modifier = Modifier.size(12.dp)
-                    )
-                }
-                Text(
-                    text = label,
-                    fontFamily = BodySansFamily,
-                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
-                    fontSize = 12.sp,
-                    color = textColor,
-                    maxLines = 1
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun HeroLogoEmblemCanvas(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-
-        // Bold tapered golden speed streaks behind hero
-        val streak1 = Path().apply {
-            moveTo(0f, h * 0.24f)
-            lineTo(w * 0.38f, h * 0.20f)
-            lineTo(w * 0.34f, h * 0.28f)
-            close()
-        }
-        val streak2 = Path().apply {
-            moveTo(w * 0.06f, h * 0.45f)
-            lineTo(w * 0.36f, h * 0.42f)
-            lineTo(w * 0.32f, h * 0.50f)
-            close()
-        }
-        val streak3 = Path().apply {
-            moveTo(0f, h * 0.66f)
-            lineTo(w * 0.35f, h * 0.63f)
-            lineTo(w * 0.30f, h * 0.71f)
-            close()
-        }
-        drawPath(streak1, HudGoldStar)
-        drawPath(streak2, CoralTitle)
-        drawPath(streak3, HudGoldStar)
-
-        // Chunky 2D Scarf Hero mid-sprint
-        val hx = w * 0.44f
-        val hw = w * 0.46f
-        val hh = h * 0.92f
-        val hy = h * 0.04f
-
-        // Billowing red scarf tail
-        val scarf = Path().apply {
-            moveTo(hx + hw * 0.30f, hy + hh * 0.34f)
-            lineTo(hx - hw * 0.28f, hy + hh * 0.22f)
-            lineTo(hx - hw * 0.16f, hy + hh * 0.42f)
-            lineTo(hx + hw * 0.28f, hy + hh * 0.42f)
-            close()
-        }
-        drawPath(scarf, HeroScarfRed)
-
-        // Back leg & boot
-        drawRoundRect(
-            color = HeroBeltNavy,
-            topLeft = Offset(hx + hw * 0.14f, hy + hh * 0.64f),
-            size = Size(hw * 0.24f, hh * 0.22f),
-            cornerRadius = CornerRadius(4f, 4f)
-        )
-        drawRoundRect(
-            color = HeroBootDark,
-            topLeft = Offset(hx + hw * 0.08f, hy + hh * 0.82f),
-            size = Size(hw * 0.30f, hh * 0.14f),
-            cornerRadius = CornerRadius(4f, 4f)
-        )
-
-        // Cobalt blue tunic + light chest trim
-        drawRoundRect(
-            color = HeroSuitBlue,
-            topLeft = Offset(hx + hw * 0.22f, hy + hh * 0.32f),
-            size = Size(hw * 0.56f, hh * 0.36f),
-            cornerRadius = CornerRadius(6f, 6f)
-        )
-        drawRoundRect(
-            color = HeroSuitLight,
-            topLeft = Offset(hx + hw * 0.44f, hy + hh * 0.36f),
-            size = Size(hw * 0.28f, hh * 0.18f),
-            cornerRadius = CornerRadius(4f, 4f)
-        )
-        // Belt & gold buckle
-        drawRect(HeroBeltNavy, Offset(hx + hw * 0.22f, hy + hh * 0.59f), Size(hw * 0.56f, hh * 0.08f))
-        drawRect(HudGoldStar, Offset(hx + hw * 0.54f, hy + hh * 0.59f), Size(hw * 0.14f, hh * 0.08f))
-
-        // Red scarf collar
-        drawRoundRect(
-            color = HeroScarfRed,
-            topLeft = Offset(hx + hw * 0.22f, hy + hh * 0.29f),
-            size = Size(hw * 0.58f, hh * 0.10f),
-            cornerRadius = CornerRadius(4f, 4f)
-        )
-
-        // Head + dark swept hair + red headband + bright eye
-        drawRoundRect(
-            color = HeroSkinTone,
-            topLeft = Offset(hx + hw * 0.24f, hy + hh * 0.07f),
-            size = Size(hw * 0.58f, hh * 0.25f),
-            cornerRadius = CornerRadius(6f, 6f)
-        )
-        drawRoundRect(
-            color = HeroHairDark,
-            topLeft = Offset(hx + hw * 0.18f, hy),
-            size = Size(hw * 0.64f, hh * 0.12f),
-            cornerRadius = CornerRadius(5f, 5f)
-        )
-        drawRect(HeroHairDark, Offset(hx + hw * 0.18f, hy + hh * 0.09f), Size(hw * 0.18f, hh * 0.16f))
-        drawRect(HeroScarfRed, Offset(hx + hw * 0.20f, hy + hh * 0.10f), Size(hw * 0.60f, hh * 0.05f))
-        drawRect(Color.White, Offset(hx + hw * 0.58f, hy + hh * 0.16f), Size(hw * 0.16f, hh * 0.09f))
-        drawRect(SilhouetteBlack, Offset(hx + hw * 0.66f, hy + hh * 0.17f), Size(hw * 0.09f, hh * 0.07f))
-
-        // Front leg & boot
-        drawRoundRect(
-            color = HeroSuitBlue,
-            topLeft = Offset(hx + hw * 0.48f, hy + hh * 0.64f),
-            size = Size(hw * 0.26f, hh * 0.22f),
-            cornerRadius = CornerRadius(4f, 4f)
-        )
-        drawRoundRect(
-            color = HeroBootDark,
-            topLeft = Offset(hx + hw * 0.48f, hy + hh * 0.82f),
-            size = Size(hw * 0.34f, hh * 0.14f),
-            cornerRadius = CornerRadius(4f, 4f)
-        )
-    }
-}
-
-private fun DrawScope.drawMenuAtmosphere(
-    width: Float,
-    height: Float,
-    anim: Float
-) {
-    // Rich large multi-tiered pixel clouds framing the crimson sky
-    val cloudDefs = listOf(
-        Triple(0.02f, 0.18f, 13f),
-        Triple(0.18f, 0.28f, 9f),
-        Triple(0.84f, 0.20f, 12f),
-        Triple(0.70f, 0.12f, 9f),
-        Triple(0.03f, 0.72f, 11f),
-        Triple(0.86f, 0.73f, 12f)
-    )
-    val driftPx = sin(anim * Math.PI.toFloat() * 2f) * 18f
-    for ((idx, def) in cloudDefs.withIndex()) {
-        val (fx, fy, unit) = def
-        val x = fx * width + (if (idx % 2 == 0) driftPx else -driftPx)
-        val y = fy * height
-        drawRect(TerracottaCloudDark.copy(alpha = 0.8f), Offset(x + unit * 2.5f, y), Size(unit * 5.5f, unit * 1.5f))
-        drawRect(TerracottaCloudLight.copy(alpha = 0.85f), Offset(x + unit * 1.0f, y + unit * 1.3f), Size(unit * 8.5f, unit * 1.7f))
-        drawRect(TerracottaCloudDark.copy(alpha = 0.8f), Offset(x, y + unit * 2.8f), Size(unit * 11f, unit * 1.7f))
-    }
-
-    // Floating warm golden embers rising gently across the sky
-    for (i in 0 until 14) {
-        val seedX = ((i * 73 + 19) % 100) / 100f
-        val speed = 0.6f + (i % 4) * 0.25f
-        val yProgress = (anim * speed + i * 0.17f) % 1f
-        val ex = seedX * width + sin(yProgress * Math.PI.toFloat() * 4f + i) * 12f
-        val ey = height * (1f - yProgress)
-        val alpha = sin(yProgress * Math.PI.toFloat()).coerceIn(0f, 1f) * 0.55f
-        val sz = (4f + (i % 3) * 2f)
-        drawRect(
-            color = if (i % 2 == 0) HudGoldStar.copy(alpha = alpha) else CoralTitle.copy(alpha = alpha),
-            topLeft = Offset(ex, ey),
-            size = Size(sz, sz)
-        )
-    }
-}
-
-private fun DrawScope.drawGrassTuft(cx: Float, y: Float) {
-    drawRect(GrassEdgeGreen, Offset(cx - 10f, y), Size(20f, 5f))
-    drawRect(GrassTopBright, Offset(cx - 7f, y - 4f), Size(6f, 5f))
-    drawRect(GrassTopBright, Offset(cx + 2f, y - 5f), Size(6f, 6f))
-}
-
-private fun DrawScope.drawLushPixelTree(cx: Float, baseY: Float, scale: Float) {
-    // Soft oval ground shadow
-    drawOval(
-        color = DoorGoldShadow.copy(alpha = 0.45f),
-        topLeft = Offset(cx - 14f * scale, baseY - 3f * scale),
-        size = Size(28f * scale, 7f * scale)
-    )
-    // Trunk
-    val trunkW = 8f * scale
-    val trunkH = 14f * scale
-    drawRect(
-        color = DoorLockedBrown,
-        topLeft = Offset(cx - trunkW / 2f, baseY - trunkH),
-        size = Size(trunkW, trunkH)
-    )
-    // 3-tier lush rounded canopy
-    drawRoundRect(
-        color = GrassEdgeGreen,
-        topLeft = Offset(cx - 17f * scale, baseY - trunkH - 13f * scale),
-        size = Size(34f * scale, 15f * scale),
-        cornerRadius = CornerRadius(6f * scale, 6f * scale)
-    )
-    drawRoundRect(
-        color = GrassTopBright,
-        topLeft = Offset(cx - 13f * scale, baseY - trunkH - 22f * scale),
-        size = Size(26f * scale, 13f * scale),
-        cornerRadius = CornerRadius(6f * scale, 6f * scale)
-    )
-    drawRoundRect(
-        color = Color(0xFF9AF75B),
-        topLeft = Offset(cx - 7f * scale, baseY - trunkH - 26f * scale),
-        size = Size(14f * scale, 7f * scale),
-        cornerRadius = CornerRadius(4f * scale, 4f * scale)
-    )
-}
-
-private fun DrawScope.drawPixelRock(cx: Float, baseY: Float) {
-    drawOval(
-        color = DoorGoldShadow.copy(alpha = 0.4f),
-        topLeft = Offset(cx - 13f, baseY - 3f),
-        size = Size(26f, 6f)
-    )
-    drawRoundRect(TombstoneDark, Offset(cx - 12f, baseY - 11f), Size(24f, 11f), CornerRadius(4f, 4f))
-    drawRoundRect(TombstoneGrey, Offset(cx - 9f, baseY - 15f), Size(16f, 9f), CornerRadius(4f, 4f))
-}
-
-private fun DrawScope.drawDetailedPixelCastle(
-    cx: Float,
-    bottomY: Float,
-    scale: Float,
-    flagWave: Float
-) {
-    // Ground shadow
-    drawOval(
-        color = DoorGoldShadow.copy(alpha = 0.5f),
-        topLeft = Offset(cx - 38f * scale, bottomY - 4f * scale),
-        size = Size(76f * scale, 10f * scale)
-    )
-
-    val cw = 68f * scale
-    val ch = 46f * scale
-    val left = cx - cw / 2f
-    val top = bottomY - ch
-
-    // Side turrets
-    val turretW = 16f * scale
-    val turretH = ch + 8f * scale
-    drawRect(TombstoneGrey, Offset(left - 4f * scale, bottomY - turretH), Size(turretW, turretH))
-    drawRect(TombstoneDark, Offset(left + cw - turretW + 4f * scale, bottomY - turretH), Size(turretW, turretH))
-
-    // Main stone keep
-    drawRect(TombstoneGrey, Offset(left, top), Size(cw, ch))
-    drawRect(TombstoneDark, Offset(left + cw * 0.72f, top), Size(cw * 0.28f, ch))
-
-    // Stone brick accents
-    drawRect(TombstoneDark.copy(alpha = 0.45f), Offset(left + 8f * scale, top + 14f * scale), Size(10f * scale, 5f * scale))
-    drawRect(TombstoneDark.copy(alpha = 0.45f), Offset(left + cw - 20f * scale, top + 24f * scale), Size(10f * scale, 5f * scale))
-
-    // Battlements
-    val toothW = cw / 5f
-    for (i in 0..4 step 2) {
-        drawRect(TombstoneGrey, Offset(left + i * toothW, top - 8f * scale), Size(toothW, 8f * scale))
-    }
-
-    // Center tall watchtower + flagpole + waving red pennant
-    val towerW = 24f * scale
-    val towerX = cx - towerW / 2f
-    val towerTop = top - 18f * scale
-    drawRect(TombstoneGrey, Offset(towerX, towerTop), Size(towerW, 18f * scale))
-    drawRect(HudGoldStar, Offset(towerX, towerTop), Size(towerW, 4f * scale))
-    drawRect(SilhouetteBlack, Offset(cx - 1.5f * scale, towerTop - 22f * scale), Size(3f * scale, 22f * scale))
-
-    val flag = Path().apply {
-        moveTo(cx + 1.5f * scale, towerTop - 21f * scale)
-        lineTo(cx + 24f * scale, towerTop - 16f * scale + flagWave * 2.5f)
-        lineTo(cx + 1.5f * scale, towerTop - 9f * scale)
-        close()
-    }
-    drawPath(flag, SpikeBrightRed)
-
-    // Arched wooden castle gate & window slits
-    val doorW = 19f * scale
-    val doorH = 22f * scale
-    drawRoundRect(
-        color = DoorLockedBrown,
-        topLeft = Offset(cx - doorW / 2f, bottomY - doorH),
-        size = Size(doorW, doorH),
-        cornerRadius = CornerRadius(doorW / 2f, doorW / 2f)
-    )
-    drawRect(SilhouetteBlack, Offset(left + 10f * scale, top + 9f * scale), Size(7f * scale, 9f * scale))
-    drawRect(SilhouetteBlack, Offset(left + cw - 17f * scale, top + 9f * scale), Size(7f * scale, 9f * scale))
-}
-
-@Composable
-private fun SettingsModal(
+private fun CartoonSettingsModal(
     currentName: String,
     soundEnabled: Boolean,
+    privacyOptionsRequired: Boolean = false,
     onToggleSound: () -> Unit,
+    onPlayEndless: () -> Unit = {},
     onOpenPrivacyPolicy: () -> Unit,
+    onOpenAdPrivacyOptions: () -> Unit = {},
     onSaveAndClose: (String) -> Unit
 ) {
     var draftName by remember(currentName) { mutableStateOf(currentName) }
+    val cardShape = RoundedCornerShape(24.dp)
+    val innerShape = RoundedCornerShape(21.dp)
+
+    val popAnim = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        popAnim.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+        )
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(SilhouetteBlack.copy(alpha = 0.72f)),
+            .background(Color(0xFF0F172A).copy(alpha = 0.65f * popAnim.value.coerceIn(0f, 1f))),
         contentAlignment = Alignment.Center
     ) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = CrimsonDeep),
-            border = BorderStroke(2.5.dp, SandyPlatform),
-            shape = RoundedCornerShape(12.dp),
+        Box(
             modifier = Modifier
                 .padding(16.dp)
-                .widthIn(max = 400.dp)
+                .widthIn(max = 420.dp)
                 .fillMaxWidth()
+                .graphicsLayer {
+                    val p = popAnim.value
+                    cameraDistance = 14f * density
+                    rotationX = (1f - p) * 20f
+                    val s = 0.84f + 0.16f * p
+                    scaleX = s
+                    scaleY = s
+                    alpha = p.coerceIn(0f, 1f)
+                }
+                .clip(cardShape)
+                .background(CartoonPalette.Ink, cardShape)
+                .padding(3.5.dp)
+                .clip(innerShape)
+                .background(CartoonPalette.CreamDeep, innerShape)
+                .padding(bottom = 5.dp)
+                .clip(innerShape)
+                .background(CartoonPalette.Cream)
         ) {
             Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = stringResource(R.string.settings_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = CoralTitle
-                )
-
-                OutlinedTextField(
-                    value = draftName,
-                    onValueChange = { if (it.length <= 16) draftName = it },
-                    label = { Text(stringResource(R.string.runner_name_label)) },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = CreamText,
-                        unfocusedTextColor = CreamText,
-                        focusedBorderColor = ArcadeGreen,
-                        unfocusedBorderColor = SandyPlatformDark,
-                        focusedLabelColor = ArcadeGreenBright,
-                        unfocusedLabelColor = SandyPlatform
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(CrimsonSky, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = stringResource(R.string.sound_effects_label),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = CreamText
-                    )
-                    Switch(
-                        checked = soundEnabled,
-                        onCheckedChange = { onToggleSound() },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = CreamText,
-                            checkedTrackColor = ArcadeGreen,
-                            uncheckedThumbColor = CreamText,
-                            uncheckedTrackColor = TombstoneDark
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(CartoonPalette.PurpleTop, CartoonPalette.PurpleBottom)
+                            )
                         )
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CartoonOutlinedText(
+                        text = stringResource(R.string.settings_title),
+                        fontSize = 22.sp,
+                        color = Color.White,
+                        strokeWidth = 6f
                     )
                 }
-
-                Text(
-                    text = "CONTROLS: ⬅ ➡ Move   •   ▲ Jump   •   1 Heart",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = SandyPlatform
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(CartoonPalette.Ink)
                 )
 
-                PressGreenButton(
-                    onClick = onOpenPrivacyPolicy,
-                    darkVariant = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("privacy_policy_button")
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.PrivacyTip,
-                        contentDescription = null,
-                        tint = HudGoldStar,
-                        modifier = Modifier.size(18.dp)
+                    OutlinedTextField(
+                        value = draftName,
+                        onValueChange = { if (it.length <= 16) draftName = it },
+                        label = {
+                            Text(
+                                text = stringResource(R.string.runner_name_label),
+                                fontFamily = CartoonBodyFamily,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = CartoonPalette.TextDark,
+                            unfocusedTextColor = CartoonPalette.TextDark,
+                            focusedBorderColor = CartoonPalette.BlueBottom,
+                            unfocusedBorderColor = CartoonPalette.Ink,
+                            focusedLabelColor = CartoonPalette.BlueLip,
+                            unfocusedLabelColor = CartoonPalette.TextMuted,
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White
+                        ),
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.privacy_policy_btn),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
 
-                PressGreenButton(
-                    onClick = { onSaveAndClose(draftName) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("settings_save_button")
-                ) {
-                    Text(
-                        text = stringResource(R.string.save_close_btn),
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White)
+                            .border(2.dp, CartoonPalette.Ink, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.sound_effects_label),
+                            fontFamily = CartoonDisplayFamily,
+                            fontSize = 15.sp,
+                            color = CartoonPalette.TextDark
+                        )
+                        Switch(
+                            checked = soundEnabled,
+                            onCheckedChange = { onToggleSound() },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = CartoonPalette.GreenBottom,
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = CartoonPalette.SlateBottom
+                            )
+                        )
+                    }
+
+                    CartoonButton(
+                        onClick = onPlayEndless,
+                        topColor = CartoonPalette.GoldTop,
+                        bottomColor = CartoonPalette.GoldBottom,
+                        lipColor = CartoonPalette.GoldLip,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("endless_run_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.AllInclusive,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        CartoonOutlinedText(
+                            text = "ENDLESS RUN • EXTRA LIFE",
+                            fontSize = 14.sp,
+                            strokeWidth = 4.5f
+                        )
+                    }
+
+                    CartoonButton(
+                        onClick = onOpenPrivacyPolicy,
+                        topColor = CartoonPalette.BlueTop,
+                        bottomColor = CartoonPalette.BlueBottom,
+                        lipColor = CartoonPalette.BlueLip,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("privacy_policy_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PrivacyTip,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        CartoonOutlinedText(
+                            text = stringResource(R.string.privacy_policy_btn),
+                            fontSize = 14.sp,
+                            strokeWidth = 4.5f
+                        )
+                    }
+
+                    if (privacyOptionsRequired) {
+                        CartoonButton(
+                            onClick = onOpenAdPrivacyOptions,
+                            topColor = CartoonPalette.PurpleTop,
+                            bottomColor = CartoonPalette.PurpleBottom,
+                            lipColor = CartoonPalette.PurpleLip,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("ad_privacy_choices_button")
+                        ) {
+                            CartoonOutlinedText(
+                                text = "AD PRIVACY CHOICES",
+                                fontSize = 13.5.sp,
+                                strokeWidth = 4.5f
+                            )
+                        }
+                    }
+
+                    CartoonButton(
+                        onClick = { onSaveAndClose(draftName) },
+                        topColor = CartoonPalette.GreenTop,
+                        bottomColor = CartoonPalette.GreenBottom,
+                        lipColor = CartoonPalette.GreenLip,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("settings_save_button")
+                    ) {
+                        CartoonOutlinedText(
+                            text = stringResource(R.string.save_close_btn),
+                            fontSize = 16.sp,
+                            strokeWidth = 5f
+                        )
+                    }
                 }
             }
         }
@@ -1289,68 +1112,126 @@ private fun SettingsModal(
 }
 
 @Composable
-private fun UnlockStageAdModal(
+private fun CartoonUnlockStageAdModal(
     stageNumber: Int,
     isAdReady: Boolean,
     onWatchAd: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val stageDef = remember(stageNumber) { StageDefinitions.getStage(stageNumber) }
+    val cardShape = RoundedCornerShape(24.dp)
+    val innerShape = RoundedCornerShape(21.dp)
+
+    val popAnim = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        popAnim.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+        )
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(SilhouetteBlack.copy(alpha = 0.72f)),
+            .background(Color(0xFF0F172A).copy(alpha = 0.65f * popAnim.value.coerceIn(0f, 1f))),
         contentAlignment = Alignment.Center
     ) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = CrimsonDeep),
-            border = BorderStroke(2.5.dp, SandyPlatform),
-            shape = RoundedCornerShape(12.dp),
+        Box(
             modifier = Modifier
                 .padding(16.dp)
-                .widthIn(max = 380.dp)
+                .widthIn(max = 390.dp)
                 .fillMaxWidth()
+                .graphicsLayer {
+                    val p = popAnim.value
+                    cameraDistance = 14f * density
+                    rotationX = (1f - p) * 20f
+                    val s = 0.84f + 0.16f * p
+                    scaleX = s
+                    scaleY = s
+                    alpha = p.coerceIn(0f, 1f)
+                }
+                .clip(cardShape)
+                .background(CartoonPalette.Ink, cardShape)
+                .padding(3.5.dp)
+                .clip(innerShape)
+                .background(CartoonPalette.CreamDeep, innerShape)
+                .padding(bottom = 5.dp)
+                .clip(innerShape)
+                .background(CartoonPalette.Cream)
         ) {
-            Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "UNLOCK LEVEL $stageNumber",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = HudGoldStar,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "Watch a short rewarded video ad to unlock Level $stageNumber immediately!",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = CreamText,
-                    textAlign = TextAlign.Center
-                )
-                PressGreenButton(
-                    onClick = onWatchAd,
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("unlock_stage_ad_button")
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(CartoonPalette.GoldTop, CartoonPalette.GoldBottom)
+                            )
+                        )
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = if (isAdReady) "WATCH AD • UNLOCK" else "LOAD AD • UNLOCK",
-                        style = MaterialTheme.typography.labelLarge
+                    CartoonOutlinedText(
+                        text = "UNLOCK LEVEL $stageNumber",
+                        fontSize = 21.sp,
+                        color = Color.White,
+                        strokeWidth = 6f
                     )
                 }
-                PressGreenButton(
-                    onClick = onDismiss,
-                    darkVariant = true,
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("unlock_stage_cancel_button")
+                        .height(3.dp)
+                        .background(CartoonPalette.Ink)
+                )
+
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "CANCEL",
-                        style = MaterialTheme.typography.labelLarge
+                        text = "${stageDef.name} — Watch a short optional video ad to unlock right now!",
+                        fontFamily = CartoonBodyFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.5.sp,
+                        color = CartoonPalette.TextDark,
+                        textAlign = TextAlign.Center
                     )
+
+                    CartoonButton(
+                        onClick = onWatchAd,
+                        topColor = CartoonPalette.GreenTop,
+                        bottomColor = CartoonPalette.GreenBottom,
+                        lipColor = CartoonPalette.GreenLip,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("unlock_stage_ad_button")
+                    ) {
+                        CartoonOutlinedText(
+                            text = if (isAdReady) "WATCH AD • UNLOCK NOW" else "LOADING AD • TRY AGAIN",
+                            fontSize = 14.5.sp,
+                            strokeWidth = 4.5f
+                        )
+                    }
+
+                    CartoonButton(
+                        onClick = onDismiss,
+                        topColor = CartoonPalette.SlateTop,
+                        bottomColor = CartoonPalette.SlateBottom,
+                        lipColor = CartoonPalette.SlateLip,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("unlock_stage_cancel_button")
+                    ) {
+                        CartoonOutlinedText(
+                            text = "CANCEL",
+                            fontSize = 15.sp,
+                            strokeWidth = 4.5f
+                        )
+                    }
                 }
             }
         }

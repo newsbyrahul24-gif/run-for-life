@@ -1,7 +1,9 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,9 +14,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -33,10 +38,8 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -56,22 +60,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -84,53 +85,30 @@ import com.example.game.GameEngine
 import com.example.game.GameHudSnapshot
 import com.example.game.GameInputState
 import com.example.game.GameMode
-import com.example.game.PlatformKind
-import com.example.game.SpikeDirection
 import com.example.game.StageDefinitions
-import com.example.ui.components.PressGreenButton
-import com.example.ui.components.PressGreenIconButton
-import com.example.ui.theme.ArcadeGreen
-import com.example.ui.theme.ArcadeGreenBright
-import com.example.ui.theme.ArcadeGreenDark
-import com.example.ui.theme.BushGreenBack
-import com.example.ui.theme.BushGreenFront
-import com.example.ui.theme.CloudShade
-import com.example.ui.theme.CloudWhite
-import com.example.ui.theme.CoralTitle
-import com.example.ui.theme.CreamText
-import com.example.ui.theme.CrimsonDeep
-import com.example.ui.theme.DirtBodyOrange
-import com.example.ui.theme.DirtSpeckDark
-import com.example.ui.theme.DirtTrackTrim
-import com.example.ui.theme.DoorActiveYellow
-import com.example.ui.theme.DoorGoldFrame
-import com.example.ui.theme.DoorGoldShadow
-import com.example.ui.theme.DoorInnerLight
-import com.example.ui.theme.GrassEdgeGreen
-import com.example.ui.theme.GrassTopBright
-import com.example.ui.theme.HeartRedBg
-import com.example.ui.theme.HeartRedBorder
-import com.example.ui.theme.HeroBeltNavy
-import com.example.ui.theme.HeroBootDark
-import com.example.ui.theme.HeroHairDark
-import com.example.ui.theme.HeroScarfRed
-import com.example.ui.theme.HeroSkinTone
-import com.example.ui.theme.HeroSuitBlue
-import com.example.ui.theme.HeroSuitLight
-import com.example.ui.theme.HudGoldStar
-import com.example.ui.theme.HudNavyBg
-import com.example.ui.theme.HudNavyBorder
-import com.example.ui.theme.SandyPlatform
-import com.example.ui.theme.SandyPlatformDark
-import com.example.ui.theme.SilhouetteBlack
-import com.example.ui.theme.SkyBlueBottom
-import com.example.ui.theme.SkyBlueTop
-import com.example.ui.theme.SpikeBrightRed
-import com.example.ui.theme.SpikeDangerRed
-import com.example.ui.theme.SpikeDarkRed
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.floor
+import com.example.ui.components.CartoonButton
+import com.example.ui.components.CartoonIconButton
+import com.example.ui.components.CartoonOutlinedText
+import com.example.ui.components.CartoonPalette
+import com.example.ui.components.CartoonPill
+import com.example.ui.components.CartoonStripedProgressBar
+import com.example.ui.components.drawCartoonClouds
+import com.example.ui.components.drawCartoonCrusher
+import com.example.ui.components.drawCartoonExitDoor
+import com.example.ui.components.drawCartoonForegroundHills
+import com.example.ui.components.drawCartoonHero
+import com.example.ui.components.drawCartoonMountains
+import com.example.ui.components.drawCartoonOrb
+import com.example.ui.components.drawCartoonPlatform
+import com.example.ui.components.drawCartoonSaw
+import com.example.ui.components.drawCartoonSkyCelestial
+import com.example.ui.components.drawCartoonSpikes
+import com.example.ui.components.drawGameplayAmbientParticles
+import com.example.ui.theme.CartoonBodyFamily
+import com.example.ui.theme.CartoonDisplayFamily
+import com.example.ui.theme.WorldBiomes
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -147,6 +125,7 @@ fun GamePlayScreen(
     onExitToMap: () -> Unit
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val engine = remember(soundEngine) { GameEngine(soundEngine) }
     var leftPressed by remember { mutableStateOf(false) }
     var rightPressed by remember { mutableStateOf(false) }
@@ -157,6 +136,28 @@ fun GamePlayScreen(
     var adFeedbackMsg by remember { mutableStateOf<String?>(null) }
     val isAdReady by (rewardedAdManager?.isAdReady?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(false) })
+
+    // Trigger tactile haptics on jump launch, trap damage/death, and stage clear
+    var prevDeaths by remember { mutableStateOf(0) }
+    var prevHearts by remember { mutableStateOf(hud.hearts) }
+    LaunchedEffect(hud.isStageCleared) {
+        if (hud.isStageCleared) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
+    LaunchedEffect(hud.isDead, hud.deathsThisSession, hud.hearts) {
+        val tookDamage = hud.isDead || hud.deathsThisSession > prevDeaths || hud.hearts < prevHearts
+        prevDeaths = hud.deathsThisSession
+        prevHearts = hud.hearts
+        if (tookDamage) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
+    LaunchedEffect(jumpPressed) {
+        if (jumpPressed && engine.onGround && !engine.isPaused && !engine.isDead) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
 
     LaunchedEffect(engine) {
         engine.setCallbacks(
@@ -212,22 +213,62 @@ fun GamePlayScreen(
         }
     }
 
+    val biome = remember(hud.stageNumber, mode) {
+        if (mode == GameMode.STAGE) WorldBiomes.forStage(hud.stageNumber) else WorldBiomes.forWorldIndex(0)
+    }
+
+    // 3D perspective entrance pop/tilt whenever starting a new stage or mode
+    val stageEnterTiltX = remember { Animatable(0f) }
+    val stageEnterScale = remember { Animatable(1f) }
+    val bannerFlipX = remember { Animatable(0f) }
+    LaunchedEffect(mode, hud.stageNumber) {
+        stageEnterTiltX.snapTo(8f)
+        stageEnterScale.snapTo(0.95f)
+        bannerFlipX.snapTo(38f)
+        launch {
+            stageEnterTiltX.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
+            )
+        }
+        launch {
+            stageEnterScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+            )
+        }
+        launch {
+            bannerFlipX.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+            )
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(SkyBlueTop)
+            .background(biome.skyTop)
     ) {
-        // Full-screen Gameplay Canvas
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // Full-screen Vibrant 2D/3D Cartoon Gameplay Canvas
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    cameraDistance = 16f * density
+                    rotationX = stageEnterTiltX.value
+                    scaleX = stageEnterScale.value
+                    scaleY = stageEnterScale.value
+                }
+        ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val tick = frameTick
                 if (tick < 0L) return@Canvas
+                val timeSec = (tick / 1_000_000_000.0).toFloat()
 
-                // Bright sky gradient
+                // Biome-aware cartoon sky gradient
                 drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(SkyBlueTop, SkyBlueBottom)
-                    ),
+                    brush = Brush.verticalGradient(colors = listOf(biome.skyTop, biome.skyBottom)),
                     size = size
                 )
 
@@ -240,328 +281,387 @@ fun GamePlayScreen(
                 viewportWorldWidth = worldVisW
                 val verticalCenterOffset = ((size.height / scale) - 520f).coerceAtLeast(0f) * 0.45f
 
-                // Parallax stepped pixel clouds
-                drawPixelClouds(
+                // 1. Cartoon Sun (day worlds) or Twinkling Stars + Moon (dusk/hardcore worlds)
+                drawCartoonSkyCelestial(
+                    biome = biome,
+                    timeSec = timeSec,
+                    screenWidth = size.width,
+                    screenHeight = size.height,
+                    scale = scale
+                )
+
+                // 2. Soft rounded parallax cartoon mountains
+                drawCartoonMountains(
                     cameraX = engine.cameraX,
                     scale = scale,
                     screenWidth = size.width,
-                    screenHeight = size.height
+                    screenHeight = size.height,
+                    color = biome.mountainFar.copy(alpha = 0.56f),
+                    highlightColor = biome.cloudColor,
+                    speed = 0.10f,
+                    peakH = 150f
+                )
+
+                // 3. Puffy comic cartoon clouds
+                drawCartoonClouds(
+                    cameraX = engine.cameraX,
+                    scale = scale,
+                    screenWidth = size.width,
+                    screenHeight = size.height,
+                    cloudColor = biome.cloudColor,
+                    shadeColor = biome.cloudShade
+                )
+
+                // 3.5 Unique per-world animated sky particles (snow, embers, sparks, fireflies, etc.)
+                drawGameplayAmbientParticles(
+                    worldIndex = biome.worldIndex,
+                    timeSec = timeSec,
+                    screenWidth = size.width,
+                    screenHeight = size.height,
+                    scale = scale
                 )
 
                 val shakeX = if (engine.screenShake > 0f) (Random.nextFloat() - 0.5f) * engine.screenShake else 0f
                 val shakeY = if (engine.screenShake > 0f) (Random.nextFloat() - 0.5f) * engine.screenShake else 0f
 
                 // World layer
-                translate(
-                    left = (-engine.cameraX + shakeX) * scale,
-                    top = (verticalCenterOffset + shakeY) * scale
-                ) {
-                    // Draw grass-topped speckled terracotta platforms
+                drawContext.canvas.save()
+                drawContext.canvas.translate(
+                    dx = (-engine.cameraX + shakeX) * scale,
+                    dy = (verticalCenterOffset + shakeY) * scale
+                )
+
+                // 4. Chunky comic-outlined cartoon platforms
+                for (plat in engine.platforms) {
+                    if (plat.x + plat.width < engine.cameraX - 40f || plat.x > engine.cameraX + worldVisW + 40f) {
+                        continue
+                    }
+                    drawCartoonPlatform(
+                        platX = plat.x * scale,
+                        platY = plat.y * scale,
+                        platW = plat.width * scale,
+                        platH = plat.height * scale,
+                        scale = scale,
+                        kind = plat.kind,
+                        triggered = plat.triggered,
+                        seed = plat.id,
+                        biome = biome
+                    )
+                }
+
+                // 5. Magical Glowing Cartoon Exit Door
+                engine.exitDoor?.let { door ->
+                    drawCartoonExitDoor(
+                        dx = door.currentX * scale,
+                        dy = door.y * scale,
+                        dw = door.width * scale,
+                        dh = door.height * scale,
+                        scale = scale,
+                        isBossStage = hud.stageNumber > 0 && hud.stageNumber % 10 == 0,
+                        timeSec = timeSec
+                    )
+                }
+
+                // 6. Plump spinning 3D golden star orbs (Endless mode)
+                for (orb in engine.orbs) {
+                    if (orb.collected) continue
+                    val bobY = sin(orb.bobPhase) * 4f
+                    drawCartoonOrb(
+                        cx = orb.x * scale,
+                        cy = (orb.y + bobY) * scale,
+                        r = 9.5f * scale,
+                        scale = scale,
+                        spinPhase = orb.bobPhase * 1.8f
+                    )
+                }
+
+                // 7. Gleaming cartoon triangular spikes
+                for (spike in engine.spikes) {
+                    drawCartoonSpikes(
+                        x = spike.x,
+                        baseY = spike.baseY,
+                        width = spike.width,
+                        activeHeight = spike.activeHeight,
+                        direction = spike.direction,
+                        scale = scale
+                    )
+                }
+
+                // 8. Angry cartoon Thwomp crushers
+                for (crusher in engine.crushers) {
+                    drawCartoonCrusher(
+                        cx = crusher.x * scale,
+                        cy = crusher.y * scale,
+                        cw = crusher.width * scale,
+                        ch = crusher.height * scale,
+                        triggered = crusher.triggered,
+                        scale = scale
+                    )
+                }
+
+                // 9. Spinning 10-tooth metallic cartoon buzzsaws
+                for (saw in engine.saws) {
+                    drawCartoonSaw(
+                        cx = saw.currentX * scale,
+                        cy = saw.centerY * scale,
+                        r = saw.radius * scale,
+                        rotationDeg = saw.rotationDeg,
+                        scale = scale
+                    )
+                }
+
+                // 10. Expressive 3D volumetric cartoon hero + dynamic height-scaled floor contact shadow
+                if (!engine.isDead) {
+                    val heroCenterX = engine.playerX + GameEngine.PLAYER_WIDTH * 0.5f
+                    val heroBottomY = engine.playerY + GameEngine.PLAYER_HEIGHT
+                    var nearestGroundY = Float.MAX_VALUE
                     for (plat in engine.platforms) {
-                        if (plat.x + plat.width < engine.cameraX - 40f || plat.x > engine.cameraX + worldVisW + 40f) {
-                            continue
+                        if (heroCenterX in plat.x..(plat.x + plat.width) && plat.y >= heroBottomY - 6f) {
+                            if (plat.y < nearestGroundY) nearestGroundY = plat.y
                         }
-                        drawGrassyDirtPlatform(
-                            platX = plat.x * scale,
-                            platY = plat.y * scale,
-                            platW = plat.width * scale,
-                            platH = plat.height * scale,
-                            scale = scale,
-                            kind = plat.kind,
-                            triggered = plat.triggered,
-                            seed = plat.id
-                        )
                     }
-
-                    // Draw Golden Exit Door (Stage mode)
-                    engine.exitDoor?.let { door ->
-                        drawGoldenExitDoor(
-                            dx = door.currentX * scale,
-                            dy = door.y * scale,
-                            dw = door.width * scale,
-                            dh = door.height * scale,
-                            scale = scale,
-                            isBossStage = hud.stageNumber > 0 && hud.stageNumber % 10 == 0
-                        )
-                    }
-
-                    // Draw Score Orbs (Endless mode)
-                    for (orb in engine.orbs) {
-                        if (orb.collected) continue
-                        val bobY = sin(orb.bobPhase) * 4f
-                        val cx = orb.x * scale
-                        val cy = (orb.y + bobY) * scale
-                        val r = 9f * scale
-                        val diamond = Path().apply {
-                            moveTo(cx, cy - r)
-                            lineTo(cx + r, cy)
-                            lineTo(cx, cy + r)
-                            lineTo(cx - r, cy)
-                            close()
-                        }
-                        drawPath(diamond, HudGoldStar)
-                        drawPath(diamond, SilhouetteBlack, style = Stroke(width = 1.5f * scale))
-                    }
-
-                    // Draw Bright 3D-Shaded Red Triangle Spikes
-                    for (spike in engine.spikes) {
-                        val h = spike.activeHeight
-                        if (h <= 1f) continue
-                        val teeth = maxOf(2, (spike.width / 28f).toInt())
-                        val toothW = spike.width / teeth
-                        for (t in 0 until teeth) {
-                            val sx = (spike.x + t * toothW) * scale
-                            val sw = toothW * scale
-                            val sh = h * scale
-                            val baseY = spike.baseY * scale
-                            val tipY = if (spike.direction == SpikeDirection.UP) baseY - sh else baseY + sh
-                            val midX = sx + sw / 2f
-
-                            val leftHalf = Path().apply {
-                                moveTo(sx, baseY)
-                                lineTo(midX, tipY)
-                                lineTo(midX, baseY)
-                                close()
-                            }
-                            val rightHalf = Path().apply {
-                                moveTo(midX, baseY)
-                                lineTo(midX, tipY)
-                                lineTo(sx + sw, baseY)
-                                close()
-                            }
-                            drawPath(leftHalf, SpikeBrightRed)
-                            drawPath(rightHalf, SpikeDarkRed)
-                            drawLine(
-                                color = SilhouetteBlack.copy(alpha = 0.45f),
-                                start = Offset(sx, baseY),
-                                end = Offset(sx + sw, baseY),
-                                strokeWidth = 1.5f * scale
+                    if (nearestGroundY < Float.MAX_VALUE) {
+                        val airDist = (nearestGroundY - heroBottomY).coerceAtLeast(0f)
+                        if (airDist < 190f) {
+                            val sFactor = (1f - airDist / 190f).coerceIn(0.24f, 1f)
+                            val shadowW = GameEngine.PLAYER_WIDTH * 1.12f * sFactor * scale
+                            val shadowH = 8.5f * sFactor * scale
+                            drawOval(
+                                color = Color(0xFF0F172A).copy(alpha = 0.34f * sFactor),
+                                topLeft = Offset(heroCenterX * scale - shadowW * 0.5f, nearestGroundY * scale - shadowH * 0.48f),
+                                size = Size(shadowW, shadowH)
                             )
                         }
                     }
 
-                    // Draw Crushers
-                    for (crusher in engine.crushers) {
-                        val cx = crusher.x * scale
-                        val cy = crusher.y * scale
-                        val cw = crusher.width * scale
-                        val ch = crusher.height * scale
-                        drawRect(DirtSpeckDark, Offset(cx, cy), Size(cw, ch))
-                        drawRect(
-                            color = DirtBodyOrange,
-                            topLeft = Offset(cx + 4f * scale, cy + 4f * scale),
-                            size = Size((cw - 8f * scale).coerceAtLeast(0f), (ch - 14f * scale).coerceAtLeast(0f))
-                        )
-                        drawRect(SpikeBrightRed, Offset(cx, cy + ch - 9f * scale), Size(cw, 9f * scale))
-                        drawRect(
-                            color = SilhouetteBlack,
-                            topLeft = Offset(cx, cy),
-                            size = Size(cw, ch),
-                            style = Stroke(width = 1.8f * scale)
-                        )
-                    }
-
-                    // Draw Spinning Saws
-                    for (saw in engine.saws) {
-                        val cx = saw.currentX * scale
-                        val cy = saw.centerY * scale
-                        val r = saw.radius * scale
-                        rotate(degrees = saw.rotationDeg, pivot = Offset(cx, cy)) {
-                            val teeth = 8
-                            for (i in 0 until teeth) {
-                                val ang = (i * 45.0) * Math.PI / 180.0
-                                val tx = cx + (cos(ang) * r).toFloat()
-                                val ty = cy + (sin(ang) * r).toFloat()
-                                drawCircle(SpikeBrightRed, radius = r * 0.28f, center = Offset(tx, ty))
-                            }
-                            drawCircle(SilhouetteBlack, radius = r * 0.78f, center = Offset(cx, cy))
-                            drawCircle(CloudWhite, radius = r * 0.28f, center = Offset(cx, cy))
-                        }
-                    }
-
-                    // Draw Custom 2D Animated Hero Character
-                    if (!engine.isDead) {
-                        val blinkHidden = engine.invulnerableTimer > 0f && ((engine.invulnerableTimer * 18f).toInt() % 2 == 0)
-                        val heroAlpha = if (blinkHidden) 0.35f else 1f
-                        drawHeroCharacter(
-                            px = engine.playerX * scale,
-                            py = engine.playerY * scale,
-                            pw = GameEngine.PLAYER_WIDTH * scale,
-                            ph = GameEngine.PLAYER_HEIGHT * scale,
-                            facingRight = engine.facingRight,
-                            onGround = engine.onGround,
-                            playerVx = engine.playerVx,
-                            playerVy = engine.playerVy,
-                            runAnimPhase = engine.runAnimPhase,
-                            squashX = engine.squashX,
-                            squashY = engine.squashY,
-                            alpha = heroAlpha
-                        )
-                    }
-
-                    // Draw Pixel Particles
-                    for (p in engine.particles) {
-                        val alpha = (p.life / p.maxLife).coerceIn(0f, 1f)
-                        drawRect(
-                            color = Color(p.colorHex).copy(alpha = alpha),
-                            topLeft = Offset(p.x * scale, p.y * scale),
-                            size = Size(p.size * scale, p.size * scale)
-                        )
-                    }
+                    val blinkHidden = engine.invulnerableTimer > 0f && ((engine.invulnerableTimer * 18f).toInt() % 2 == 0)
+                    val heroAlpha = if (blinkHidden) 0.35f else 1f
+                    drawCartoonHero(
+                        px = engine.playerX * scale,
+                        py = engine.playerY * scale,
+                        pw = GameEngine.PLAYER_WIDTH * scale,
+                        ph = GameEngine.PLAYER_HEIGHT * scale,
+                        facingRight = engine.facingRight,
+                        onGround = engine.onGround,
+                        playerVx = engine.playerVx,
+                        playerVy = engine.playerVy,
+                        runAnimPhase = engine.runAnimPhase,
+                        squashX = engine.squashX,
+                        squashY = engine.squashY,
+                        alpha = heroAlpha,
+                        timeSec = timeSec,
+                        hasShield = hud.hearts >= 2
+                    )
                 }
 
-                // Foreground horizon rolling green bushes along bottom behind controls
-                drawHorizonBushes(
+                // 11. Soft rounded cartoon dust & burst particles
+                for (p in engine.particles) {
+                    val alpha = (p.life / p.maxLife).coerceIn(0f, 1f)
+                    drawCircle(
+                        color = Color(p.colorHex).copy(alpha = alpha),
+                        radius = (p.size * 0.62f * scale).coerceAtLeast(1.5f),
+                        center = Offset(p.x * scale, p.y * scale)
+                    )
+                }
+
+                drawContext.canvas.restore()
+
+                // 12. Foreground rolling cartoon hills with flowers/accents
+                drawCartoonForegroundHills(
                     cameraX = engine.cameraX,
                     scale = scale,
                     screenWidth = size.width,
-                    screenHeight = size.height
+                    screenHeight = size.height,
+                    backColor = biome.mountainNear.copy(alpha = 0.88f),
+                    frontColor = biome.topEdge.copy(alpha = 0.78f),
+                    accentColor = biome.accent
                 )
             }
         }
 
-        // Top HUD matching reference layout
+        // Top 2D Cartoon HUD
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top-left green beveled icon buttons (turn black when pressed)
+            // Top-left chunky glossy icon buttons
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PressGreenIconButton(
+                CartoonIconButton(
                     onClick = {
                         engine.isPaused = !engine.isPaused
                         hud = engine.snapshot()
                     },
+                    topColor = CartoonPalette.GoldTop,
+                    bottomColor = CartoonPalette.GoldBottom,
+                    lipColor = CartoonPalette.GoldLip,
                     modifier = Modifier.testTag("pause_button")
                 ) {
                     Icon(
                         imageVector = if (hud.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                        contentDescription = stringResource(R.string.pause_cd)
+                        contentDescription = stringResource(R.string.pause_cd),
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
                     )
                 }
-                PressGreenIconButton(
+                CartoonIconButton(
                     onClick = {
                         if (mode == GameMode.ENDLESS) engine.startEndless(false) else engine.startStage(hud.stageNumber, false)
                         hud = engine.snapshot()
                     },
+                    topColor = CartoonPalette.BlueTop,
+                    bottomColor = CartoonPalette.BlueBottom,
+                    lipColor = CartoonPalette.BlueLip,
                     modifier = Modifier.testTag("restart_button")
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Refresh,
-                        contentDescription = stringResource(R.string.restart_cd)
+                        contentDescription = stringResource(R.string.restart_cd),
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
-                PressGreenIconButton(
+                CartoonIconButton(
                     onClick = onExitToMap,
-                    darkVariant = true,
+                    topColor = CartoonPalette.CoralTop,
+                    bottomColor = CartoonPalette.CoralBottom,
+                    lipColor = CartoonPalette.CoralLip,
                     modifier = Modifier.testTag("exit_map_button")
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                        contentDescription = stringResource(R.string.exit_cd)
+                        contentDescription = stringResource(R.string.exit_cd),
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
 
-            // Top-center stacked dark navy pills ("Level X / 10" + "★ Reach the Door ★")
+            // Top-center warm cream comic stage banner + candy progress bar
+            val doorX = engine.exitDoor?.currentX ?: 1f
+            val stageProgress = if (mode == GameMode.STAGE && doorX > 80f) {
+                (engine.playerX / doorX).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            val bannerShape = RoundedCornerShape(16.dp)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Box(
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .background(HudNavyBg, RoundedCornerShape(10.dp))
-                        .border(2.dp, HudNavyBorder, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 18.dp, vertical = 4.dp)
+                        .graphicsLayer {
+                            cameraDistance = 12f * density
+                            rotationX = bannerFlipX.value
+                        }
+                        .clip(bannerShape)
+                        .background(CartoonPalette.Ink, bannerShape)
+                        .padding(2.5.dp)
+                        .clip(RoundedCornerShape(13.5.dp))
+                        .background(CartoonPalette.CreamDeep, RoundedCornerShape(13.5.dp))
+                        .padding(bottom = 2.5.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(CartoonPalette.Cream)
+                        .padding(horizontal = 14.dp, vertical = 5.dp)
                 ) {
                     if (mode == GameMode.STAGE) {
-                        Text(
-                            text = buildAnnotatedString {
-                                withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) {
-                                    append("Level ")
-                                }
-                                withStyle(SpanStyle(color = HudGoldStar, fontWeight = FontWeight.ExtraBold)) {
-                                    append("${hud.stageNumber}")
-                                }
-                                withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) {
-                                    append(" / ${StageDefinitions.TOTAL_STAGES}")
-                                }
-                            },
-                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
-                            textAlign = TextAlign.Center
+                        val stageName = remember(hud.stageNumber) { StageDefinitions.getStage(hud.stageNumber).name }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            CartoonPill(
+                                containerColor = biome.accent,
+                                contentPadding = PaddingValues(horizontal = 7.dp, vertical = 1.dp)
+                            ) {
+                                Text(
+                                    text = "LVL ${hud.stageNumber}",
+                                    fontFamily = CartoonDisplayFamily,
+                                    fontSize = 11.sp,
+                                    color = CartoonPalette.Ink
+                                )
+                            }
+                            Text(
+                                text = stageName,
+                                fontFamily = CartoonDisplayFamily,
+                                fontSize = 13.sp,
+                                color = CartoonPalette.TextDark,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        // Animated candy-striped comic progress bar with live runner marker
+                        CartoonStripedProgressBar(
+                            progress = stageProgress,
+                            modifier = Modifier.width(204.dp),
+                            height = 12.dp,
+                            trackColor = Color(0xFFCBD5E1),
+                            stripeShift = ((frameTick / 1_000_000_000.0) * 38.0).toFloat(),
+                            showRunnerDot = true
                         )
                     } else {
                         Text(
-                            text = buildAnnotatedString {
-                                withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) {
-                                    append("ENDLESS  •  ")
-                                }
-                                withStyle(SpanStyle(color = HudGoldStar, fontWeight = FontWeight.ExtraBold)) {
-                                    append("${hud.distanceMeters}m")
-                                }
-                            },
-                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
-                            textAlign = TextAlign.Center
+                            text = "ENDLESS • ${hud.distanceMeters}m",
+                            fontFamily = CartoonDisplayFamily,
+                            fontSize = 15.sp,
+                            color = CartoonPalette.TextDark
                         )
                     }
                 }
 
                 if (mode == GameMode.ENDLESS) {
-                    Box(
-                        modifier = Modifier
-                            .background(HudNavyBg, RoundedCornerShape(10.dp))
-                            .border(2.dp, HudNavyBorder, RoundedCornerShape(10.dp))
-                            .padding(horizontal = 14.dp, vertical = 3.dp)
+                    CartoonPill(
+                        containerColor = CartoonPalette.Cream,
+                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 3.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            GoldStarBadge(modifier = Modifier.size(14.dp))
-                            Text(
-                                text = "SCORE ${hud.score}  •  BEST ${maxOf(bestEndlessScore, hud.score.toLong())}",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = Color.White
-                            )
-                            GoldStarBadge(modifier = Modifier.size(14.dp))
-                        }
+                        Icon(
+                            imageVector = Icons.Filled.Star,
+                            contentDescription = null,
+                            tint = CartoonPalette.GoldBottom,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "SCORE ${hud.score} • BEST ${maxOf(bestEndlessScore, hud.score.toLong())}",
+                            fontFamily = CartoonDisplayFamily,
+                            fontSize = 12.sp,
+                            color = CartoonPalette.TextDark
+                        )
                     }
                 }
             }
 
-            // Top-right Red Heart Counter Badge ("❤ x 3")
-            Box(
+            // Top-right chunky cartoon Heart Pill with subtle living pulse
+            val hasShield = hud.hearts >= 2
+            val pulseWave = sin(((frameTick / 1_000_000_000.0) * if (hasShield) 4.2 else 3.0).toFloat())
+            val heartScale = 1f + pulseWave * (if (hasShield) 0.045f else 0.025f)
+            CartoonPill(
+                containerColor = if (hasShield) CartoonPalette.GoldTop else CartoonPalette.Cream,
+                borderColor = CartoonPalette.Ink,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
                 modifier = Modifier
-                    .background(HeartRedBg, RoundedCornerShape(10.dp))
-                    .border(2.5.dp, HeartRedBorder, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .graphicsLayer {
+                        scaleX = heartScale
+                        scaleY = heartScale
+                    }
                     .testTag("hearts_badge")
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    PixelHeartIcon(modifier = Modifier.size(22.dp))
-                    Text(
-                        text = "x ${hud.hearts}",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        ),
-                        color = Color.White
-                    )
-                }
+                CartoonHeartIcon(modifier = Modifier.size(22.dp))
+                CartoonOutlinedText(
+                    text = "x${hud.hearts}",
+                    fontSize = 17.sp,
+                    color = if (hasShield) Color.White else CartoonPalette.CoralBottom,
+                    strokeWidth = 4.5f
+                )
             }
         }
 
-        // Bottom Octagonal Arcade Controls (Green default -> Black when pressed)
+        // Bottom Chunky 2D Cartoon Tactile Controls
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -572,14 +672,14 @@ fun GamePlayScreen(
             verticalAlignment = Alignment.Bottom
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                RetroDirectionalControl(
+                CartoonDirectionalControl(
                     pointingLeft = true,
                     pressed = leftPressed,
                     contentDesc = stringResource(R.string.move_left_cd),
                     tag = "control_left",
                     onPressedChange = { leftPressed = it }
                 )
-                RetroDirectionalControl(
+                CartoonDirectionalControl(
                     pointingLeft = false,
                     pressed = rightPressed,
                     contentDesc = stringResource(R.string.move_right_cd),
@@ -588,7 +688,7 @@ fun GamePlayScreen(
                 )
             }
 
-            RetroJumpControl(
+            CartoonJumpControl(
                 pressed = jumpPressed,
                 contentDesc = stringResource(R.string.jump_cd),
                 tag = "control_jump",
@@ -598,35 +698,46 @@ fun GamePlayScreen(
 
         // Pause Overlay
         if (hud.isPaused) {
-            GameModalOverlay(title = stringResource(R.string.paused_title)) {
+            CartoonGameModal(
+                title = stringResource(R.string.paused_title),
+                ribbonTop = CartoonPalette.GoldTop,
+                ribbonBottom = CartoonPalette.GoldBottom
+            ) {
                 Text(
-                    text = if (mode == GameMode.ENDLESS) "ENDLESS RUN • ${hud.distanceMeters}m" else hud.stageName,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = SandyPlatform
+                    text = if (mode == GameMode.ENDLESS) "ENDLESS RUN • ${hud.distanceMeters}m" else "LVL ${hud.stageNumber} • ${hud.stageName}",
+                    fontFamily = CartoonDisplayFamily,
+                    fontSize = 15.sp,
+                    color = CartoonPalette.TextDark,
+                    textAlign = TextAlign.Center
                 )
                 if (adFeedbackMsg != null) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = adFeedbackMsg.orEmpty(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = DoorActiveYellow,
+                        fontFamily = CartoonBodyFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = CartoonPalette.CoralLip,
                         textAlign = TextAlign.Center
                     )
                 }
-                Spacer(modifier = Modifier.height(14.dp))
-                PressGreenButton(
+                Spacer(modifier = Modifier.height(12.dp))
+                CartoonButton(
                     onClick = {
                         adFeedbackMsg = null
                         engine.isPaused = false
                         hud = engine.snapshot()
                     },
-                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("resume_button")
+                    topColor = CartoonPalette.GreenTop,
+                    bottomColor = CartoonPalette.GreenBottom,
+                    lipColor = CartoonPalette.GreenLip,
+                    modifier = Modifier.fillMaxWidth().height(50.dp).testTag("resume_button")
                 ) {
-                    Text(stringResource(R.string.resume_btn), style = MaterialTheme.typography.labelLarge)
+                    CartoonOutlinedText(stringResource(R.string.resume_btn), fontSize = 16.sp, strokeWidth = 5f)
                 }
-                if (mode == GameMode.STAGE && rewardedAdManager != null && hud.hearts < 2) {
+                if (rewardedAdManager != null && hud.hearts < 2) {
                     Spacer(modifier = Modifier.height(10.dp))
-                    PressGreenButton(
+                    CartoonButton(
                         onClick = {
                             val activity = context.findActivity()
                             if (activity == null) {
@@ -639,40 +750,45 @@ fun GamePlayScreen(
                                         engine.grantAdBonusHeart()
                                         hud = engine.snapshot()
                                     },
-                                    onNotReady = { msg ->
-                                        adFeedbackMsg = msg
-                                    },
-                                    onClosedWithoutReward = { msg ->
-                                        adFeedbackMsg = msg
-                                    }
+                                    onNotReady = { msg -> adFeedbackMsg = msg },
+                                    onClosedWithoutReward = { msg -> adFeedbackMsg = msg }
                                 )
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("watch_ad_shield_button")
+                        topColor = CartoonPalette.GoldTop,
+                        bottomColor = CartoonPalette.GoldBottom,
+                        lipColor = CartoonPalette.GoldLip,
+                        modifier = Modifier.fillMaxWidth().height(50.dp).testTag("watch_ad_shield_button")
                     ) {
-                        Text(
+                        CartoonOutlinedText(
                             text = if (isAdReady) "WATCH AD • +1 EXTRA LIFE" else "LOADING AD • +1 LIFE",
-                            style = MaterialTheme.typography.labelLarge
+                            fontSize = 14.sp,
+                            strokeWidth = 4.5f
                         )
                     }
                 } else if (hud.hearts >= 2) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "EXTRA LIFE ACTIVE (❤ x 2)",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = DoorActiveYellow
-                    )
+                    CartoonPill(containerColor = CartoonPalette.GoldTop) {
+                        Text(
+                            text = "EXTRA LIFE ACTIVE (x2)",
+                            fontFamily = CartoonDisplayFamily,
+                            fontSize = 12.sp,
+                            color = CartoonPalette.Ink
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
-                PressGreenButton(
+                CartoonButton(
                     onClick = {
                         adFeedbackMsg = null
                         onExitToMap()
                     },
-                    darkVariant = true,
+                    topColor = CartoonPalette.BlueTop,
+                    bottomColor = CartoonPalette.BlueBottom,
+                    lipColor = CartoonPalette.BlueLip,
                     modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) {
-                    Text(stringResource(R.string.world_map_btn), style = MaterialTheme.typography.labelLarge)
+                    CartoonOutlinedText(stringResource(R.string.world_map_btn), fontSize = 15.sp, strokeWidth = 4.5f)
                 }
             }
         }
@@ -707,29 +823,71 @@ fun GamePlayScreen(
                 }
             }
 
-            GameModalOverlay(title = stringResource(R.string.stage_clear_title)) {
+            CartoonGameModal(
+                title = stringResource(R.string.stage_clear_title),
+                ribbonTop = CartoonPalette.GreenTop,
+                ribbonBottom = CartoonPalette.GreenBottom
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    repeat(3) { starIdx ->
+                        val starPop = remember(hud.stageNumber, hud.isStageCleared) { Animatable(0f) }
+                        LaunchedEffect(hud.stageNumber, hud.isStageCleared) {
+                            starPop.snapTo(0f)
+                            delay(100L + starIdx * 110L)
+                            starPop.animateTo(
+                                targetValue = 1f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMedium
+                                )
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Filled.Star,
+                            contentDescription = null,
+                            tint = CartoonPalette.GoldBottom,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .graphicsLayer {
+                                    val p = starPop.value
+                                    cameraDistance = 12f * density
+                                    rotationY = (1f - p) * 180f
+                                    scaleX = 0.25f + 0.75f * p
+                                    scaleY = 0.25f + 0.75f * p
+                                }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "${hud.stageName}\nCleared in ${String.format("%.2fs", hud.elapsedMs / 1000f)} (${hud.deathsThisSession} deaths)",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = DoorActiveYellow,
+                    text = "${hud.stageName}\nCleared in ${String.format("%.2fs", hud.elapsedMs / 1000f)} • ${hud.deathsThisSession} deaths",
+                    fontFamily = CartoonBodyFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = CartoonPalette.TextDark,
                     textAlign = TextAlign.Center
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
                 if (hud.stageNumber < StageDefinitions.TOTAL_STAGES) {
-                    PressGreenButton(
+                    CartoonButton(
                         onClick = { proceedAfterStageClear(advanceToNext = true) },
-                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("next_stage_button")
+                        topColor = CartoonPalette.GreenTop,
+                        bottomColor = CartoonPalette.GreenBottom,
+                        lipColor = CartoonPalette.GreenLip,
+                        modifier = Modifier.fillMaxWidth().height(52.dp).testTag("next_stage_button")
                     ) {
-                        Text(stringResource(R.string.next_stage_btn), style = MaterialTheme.typography.labelLarge)
+                        CartoonOutlinedText(stringResource(R.string.next_stage_btn), fontSize = 17.sp, strokeWidth = 5f)
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                 }
-                PressGreenButton(
+                CartoonButton(
                     onClick = { proceedAfterStageClear(advanceToNext = false) },
-                    darkVariant = true,
+                    topColor = CartoonPalette.BlueTop,
+                    bottomColor = CartoonPalette.BlueBottom,
+                    lipColor = CartoonPalette.BlueLip,
                     modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) {
-                    Text(stringResource(R.string.world_map_btn), style = MaterialTheme.typography.labelLarge)
+                    CartoonOutlinedText(stringResource(R.string.world_map_btn), fontSize = 15.sp, strokeWidth = 4.5f)
                 }
             }
         }
@@ -737,475 +895,110 @@ fun GamePlayScreen(
         // Endless Mode Game Over Overlay
         if (mode == GameMode.ENDLESS && hud.isDead) {
             val isNewBest = hud.score.toLong() > bestEndlessScore && hud.score > 0
-            GameModalOverlay(title = stringResource(R.string.game_over_title)) {
+            CartoonGameModal(
+                title = stringResource(R.string.game_over_title),
+                ribbonTop = CartoonPalette.CoralTop,
+                ribbonBottom = CartoonPalette.CoralBottom
+            ) {
                 if (isNewBest) {
-                    Text(
-                        text = stringResource(R.string.new_best_badge),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = DoorActiveYellow
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    CartoonPill(containerColor = CartoonPalette.GoldTop) {
+                        Text(
+                            text = stringResource(R.string.new_best_badge),
+                            fontFamily = CartoonDisplayFamily,
+                            fontSize = 13.sp,
+                            color = CartoonPalette.Ink
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
                 Text(
                     text = "Stopped by ${hud.causeOfDeath}",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = SpikeDangerRed
+                    fontFamily = CartoonBodyFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = CartoonPalette.CoralLip
                 )
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "SCORE ${hud.score}   •   ${hud.distanceMeters}m   •   ${hud.trapsCleared} TRAPS",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = SandyPlatform,
+                    text = "SCORE ${hud.score} • ${hud.distanceMeters}m • ${hud.trapsCleared} TRAPS",
+                    fontFamily = CartoonDisplayFamily,
+                    fontSize = 13.sp,
+                    color = CartoonPalette.TextDark,
                     textAlign = TextAlign.Center
                 )
-                Spacer(modifier = Modifier.height(18.dp))
-                PressGreenButton(
+                Spacer(modifier = Modifier.height(14.dp))
+                if (adFeedbackMsg != null) {
+                    Text(
+                        text = adFeedbackMsg.orEmpty(),
+                        fontFamily = CartoonBodyFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = CartoonPalette.CoralLip,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+                if (rewardedAdManager != null) {
+                    CartoonButton(
+                        onClick = {
+                            val activity = context.findActivity()
+                            if (activity == null) {
+                                adFeedbackMsg = "Unable to open ad from this context."
+                            } else {
+                                rewardedAdManager.showRewardedAd(
+                                    activity = activity,
+                                    onRewardEarned = {
+                                        adFeedbackMsg = null
+                                        engine.reviveEndlessWithExtraLife()
+                                        hud = engine.snapshot()
+                                    },
+                                    onNotReady = { msg -> adFeedbackMsg = msg },
+                                    onClosedWithoutReward = { msg -> adFeedbackMsg = msg }
+                                )
+                            }
+                        },
+                        topColor = CartoonPalette.GoldTop,
+                        bottomColor = CartoonPalette.GoldBottom,
+                        lipColor = CartoonPalette.GoldLip,
+                        modifier = Modifier.fillMaxWidth().height(50.dp).testTag("endless_revive_ad_button")
+                    ) {
+                        CartoonOutlinedText(
+                            text = if (isAdReady) "WATCH AD • REVIVE (+2 LIVES)" else "LOADING AD • REVIVE",
+                            fontSize = 13.5.sp,
+                            strokeWidth = 4.5f
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+                CartoonButton(
                     onClick = {
                         engine.startEndless(resetSessionDeaths = false)
                         hud = engine.snapshot()
                     },
-                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("retry_endless_button")
+                    topColor = CartoonPalette.GreenTop,
+                    bottomColor = CartoonPalette.GreenBottom,
+                    lipColor = CartoonPalette.GreenLip,
+                    modifier = Modifier.fillMaxWidth().height(50.dp).testTag("retry_endless_button")
                 ) {
-                    Text(stringResource(R.string.retry_btn), style = MaterialTheme.typography.labelLarge)
+                    CartoonOutlinedText(stringResource(R.string.retry_btn), fontSize = 16.sp, strokeWidth = 5f)
                 }
                 Spacer(modifier = Modifier.height(10.dp))
-                PressGreenButton(
+                CartoonButton(
                     onClick = onExitToMap,
-                    darkVariant = true,
+                    topColor = CartoonPalette.BlueTop,
+                    bottomColor = CartoonPalette.BlueBottom,
+                    lipColor = CartoonPalette.BlueLip,
                     modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) {
-                    Text(stringResource(R.string.world_map_btn), style = MaterialTheme.typography.labelLarge)
+                    CartoonOutlinedText(stringResource(R.string.world_map_btn), fontSize = 15.sp, strokeWidth = 4.5f)
                 }
             }
         }
     }
 }
 
-private fun DrawScope.drawPixelClouds(
-    cameraX: Float,
-    scale: Float,
-    screenWidth: Float,
-    screenHeight: Float
-) {
-    val span = 620f * scale
-    val parallaxOffset = (cameraX * 0.22f * scale) % span
-    val startTile = -1
-    val endTile = ((screenWidth + span) / span).toInt() + 1
-
-    for (tile in startTile..endTile) {
-        val baseX = tile * span - parallaxOffset
-        // Larger high cloud
-        drawSinglePixelCloud(
-            x = baseX + 60f * scale,
-            y = screenHeight * 0.20f,
-            unit = 9f * scale
-        )
-        // Smaller slightly lower cloud
-        drawSinglePixelCloud(
-            x = baseX + 275f * scale,
-            y = screenHeight * 0.28f,
-            unit = 6.5f * scale
-        )
-    }
-}
-
-private fun DrawScope.drawSinglePixelCloud(x: Float, y: Float, unit: Float) {
-    // Stepped pixel silhouette with subtle bottom shade
-    drawRect(CloudWhite, Offset(x + unit * 3f, y), Size(unit * 4f, unit * 1.4f))
-    drawRect(CloudWhite, Offset(x + unit * 1.6f, y + unit * 1.3f), Size(unit * 7.2f, unit * 1.4f))
-    drawRect(CloudWhite, Offset(x, y + unit * 2.6f), Size(unit * 10.6f, unit * 1.6f))
-    drawRect(CloudShade, Offset(x + unit * 0.8f, y + unit * 4.1f), Size(unit * 9.0f, unit * 0.9f))
-}
-
-private fun DrawScope.drawHorizonBushes(
-    cameraX: Float,
-    scale: Float,
-    screenWidth: Float,
-    screenHeight: Float
-) {
-    val step = 52f * scale
-    val parallax = (cameraX * 0.42f * scale)
-    val firstIdx = floor((parallax - step * 2f) / step).toInt()
-    val count = (screenWidth / step).toInt() + 5
-
-    // Back darker green rolling bushes
-    for (i in 0 until count) {
-        val idx = firstIdx + i
-        val cx = idx * step - parallax
-        val h = (66f + ((abs(idx * 37) % 5) * 11f)) * scale
-        val r = (36f + ((abs(idx * 19) % 3) * 8f)) * scale
-        drawCircle(
-            color = BushGreenBack,
-            radius = r,
-            center = Offset(cx, screenHeight - h + r * 0.4f)
-        )
-    }
-    drawRect(
-        color = BushGreenBack,
-        topLeft = Offset(0f, screenHeight - 36f * scale),
-        size = Size(screenWidth, 36f * scale)
-    )
-
-    // Front brighter green bushes
-    for (i in 0 until count) {
-        val idx = firstIdx + i
-        val cx = idx * step + step * 0.45f - parallax
-        val h = (44f + ((abs(idx * 53) % 4) * 9f)) * scale
-        val r = (30f + ((abs(idx * 23) % 3) * 7f)) * scale
-        drawCircle(
-            color = BushGreenFront,
-            radius = r,
-            center = Offset(cx, screenHeight - h + r * 0.45f)
-        )
-    }
-    drawRect(
-        color = BushGreenFront,
-        topLeft = Offset(0f, screenHeight - 24f * scale),
-        size = Size(screenWidth, 24f * scale)
-    )
-}
-
-private fun DrawScope.drawGrassyDirtPlatform(
-    platX: Float,
-    platY: Float,
-    platW: Float,
-    platH: Float,
-    scale: Float,
-    kind: PlatformKind,
-    triggered: Boolean,
-    seed: Int
-) {
-    // Terracotta dirt body
-    drawRect(
-        color = DirtBodyOrange,
-        topLeft = Offset(platX, platY),
-        size = Size(platW, platH)
-    )
-
-    // Deterministic speckled dirt blocks
-    val speckStep = 34f * scale
-    val grassTotalH = 19f * scale
-    val speckSize = 9f * scale
-    if (platH > grassTotalH + speckSize) {
-        val cols = (platW / speckStep).toInt()
-        val rows = ((platH - grassTotalH) / (26f * scale)).toInt().coerceAtLeast(1)
-        for (r in 0 until rows) {
-            for (c in 0..cols) {
-                val hash = abs((c * 73856093) xor (r * 19349663) xor (seed * 83492791))
-                val sx = platX + c * speckStep + (hash % 18) * scale
-                val sy = platY + grassTotalH + 5f * scale + r * 24f * scale + ((hash / 19) % 10) * scale
-                if (sx + speckSize <= platX + platW - 3f * scale && sy + speckSize <= platY + platH - 4f * scale) {
-                    drawRect(
-                        color = DirtSpeckDark,
-                        topLeft = Offset(sx, sy),
-                        size = Size(speckSize, speckSize)
-                    )
-                }
-            }
-        }
-    }
-
-    // Bottom edge trim
-    drawRect(
-        color = DirtTrackTrim,
-        topLeft = Offset(platX, platY + platH - 4f * scale),
-        size = Size(platW, 4f * scale)
-    )
-
-    // Bright green grass top cap
-    val grassH = 11f * scale
-    drawRect(
-        color = GrassTopBright,
-        topLeft = Offset(platX, platY),
-        size = Size(platW, grassH)
-    )
-
-    // Wavy/pixelated dark green overhang teeth beneath grass cap
-    val toothW = 14f * scale
-    var tx = platX
-    var idx = 0
-    while (tx < platX + platW) {
-        val w = minOf(toothW, platX + platW - tx)
-        val drop = if (idx % 2 == 0) 7f * scale else 4f * scale
-        drawRect(
-            color = GrassEdgeGreen,
-            topLeft = Offset(tx, platY + grassH),
-            size = Size(w, drop)
-        )
-        tx += toothW
-        idx++
-    }
-
-    // Visual cues for special platform traps
-    if (kind == PlatformKind.COLLAPSING) {
-        if (triggered) {
-            drawLine(
-                color = SilhouetteBlack,
-                start = Offset(platX + platW * 0.25f, platY + 2f * scale),
-                end = Offset(platX + platW * 0.48f, platY + 28f * scale),
-                strokeWidth = 2.5f * scale
-            )
-            drawLine(
-                color = SilhouetteBlack,
-                start = Offset(platX + platW * 0.68f, platY + 4f * scale),
-                end = Offset(platX + platW * 0.54f, platY + 30f * scale),
-                strokeWidth = 2.5f * scale
-            )
-        }
-    } else if (kind == PlatformKind.SLIDING) {
-        drawRect(
-            color = SandyPlatformDark,
-            topLeft = Offset(platX + 4f * scale, platY + grassH + 2f * scale),
-            size = Size((platW - 8f * scale).coerceAtLeast(0f), 4f * scale)
-        )
-    }
-}
-
-private fun DrawScope.drawGoldenExitDoor(
-    dx: Float,
-    dy: Float,
-    dw: Float,
-    dh: Float,
-    scale: Float,
-    isBossStage: Boolean
-) {
-    val frameThick = 6f * scale
-    // Outer shadow border
-    drawRoundRect(
-        color = DoorGoldShadow,
-        topLeft = Offset(dx - 1.5f * scale, dy - 1.5f * scale),
-        size = Size(dw + 3f * scale, dh + 1.5f * scale),
-        cornerRadius = CornerRadius(4f * scale, 4f * scale)
-    )
-    // Golden outer frame
-    drawRoundRect(
-        color = DoorGoldFrame,
-        topLeft = Offset(dx, dy),
-        size = Size(dw, dh),
-        cornerRadius = CornerRadius(3f * scale, 3f * scale)
-    )
-    // Pale glowing inner doorway
-    drawRect(
-        color = DoorInnerLight,
-        topLeft = Offset(dx + frameThick, dy + frameThick),
-        size = Size((dw - frameThick * 2f).coerceAtLeast(4f), (dh - frameThick).coerceAtLeast(4f))
-    )
-    // Subtle inner highlight strip
-    drawRect(
-        color = Color.White.copy(alpha = 0.6f),
-        topLeft = Offset(dx + frameThick + 2f * scale, dy + frameThick + 2f * scale),
-        size = Size(3f * scale, (dh - frameThick - 6f * scale).coerceAtLeast(2f))
-    )
-
-    if (isBossStage) {
-        val lh = Path().apply {
-            moveTo(dx + 2f * scale, dy + 4f * scale)
-            lineTo(dx - 8f * scale, dy - 12f * scale)
-            lineTo(dx + 12f * scale, dy + 1f * scale)
-            close()
-        }
-        val rh = Path().apply {
-            moveTo(dx + dw - 2f * scale, dy + 4f * scale)
-            lineTo(dx + dw + 8f * scale, dy - 12f * scale)
-            lineTo(dx + dw - 12f * scale, dy + 1f * scale)
-            close()
-        }
-        drawPath(lh, SpikeBrightRed)
-        drawPath(rh, SpikeBrightRed)
-    }
-}
-
-private fun DrawScope.drawHeroCharacter(
-    px: Float,
-    py: Float,
-    pw: Float,
-    ph: Float,
-    facingRight: Boolean,
-    onGround: Boolean,
-    playerVx: Float,
-    playerVy: Float,
-    runAnimPhase: Float,
-    squashX: Float,
-    squashY: Float,
-    alpha: Float
-) {
-    val dir = if (facingRight) 1f else -1f
-    val pivot = Offset(px + pw / 2f, py + ph)
-
-    scale(scaleX = dir * squashX, scaleY = squashY, pivot = pivot) {
-        val isMoving = abs(playerVx) > 12f
-        val legSwing = when {
-            !onGround -> if (playerVy < 0f) pw * 0.22f else -pw * 0.14f
-            isMoving -> sin(runAnimPhase) * (pw * 0.24f)
-            else -> 0f
-        }
-        val armSwing = when {
-            !onGround -> -pw * 0.22f
-            isMoving -> -sin(runAnimPhase) * (pw * 0.20f)
-            else -> 0f
-        }
-        val bobY = if (onGround && isMoving) abs(sin(runAnimPhase * 2f)) * (-ph * 0.04f) else 0f
-        val scarfWave = if (isMoving) sin(runAnimPhase * 2f) * (ph * 0.06f) else sin(runAnimPhase) * (ph * 0.02f)
-
-        // 1. Fluttering crimson scarf tail behind neck
-        val scarfTail = Path().apply {
-            moveTo(px + pw * 0.24f, py + ph * 0.32f + bobY)
-            lineTo(px - pw * 0.34f, py + ph * 0.27f + scarfWave + bobY)
-            lineTo(px - pw * 0.26f, py + ph * 0.41f + scarfWave + bobY)
-            lineTo(px + pw * 0.24f, py + ph * 0.39f + bobY)
-            close()
-        }
-        drawPath(scarfTail, HeroScarfRed.copy(alpha = alpha))
-
-        // 2. Back leg & boot
-        val backLegX = px + pw * 0.24f - legSwing
-        val legTopY = py + ph * 0.66f + bobY
-        drawRoundRect(
-            color = HeroBeltNavy.copy(alpha = alpha),
-            topLeft = Offset(backLegX, legTopY),
-            size = Size(pw * 0.26f, ph * 0.24f),
-            cornerRadius = CornerRadius(pw * 0.08f, pw * 0.08f)
-        )
-        drawRoundRect(
-            color = HeroBootDark.copy(alpha = alpha),
-            topLeft = Offset(backLegX - pw * 0.02f, py + ph * 0.86f),
-            size = Size(pw * 0.34f, ph * 0.14f),
-            cornerRadius = CornerRadius(pw * 0.06f, pw * 0.06f)
-        )
-
-        // 3. Back arm
-        drawRoundRect(
-            color = HeroBeltNavy.copy(alpha = alpha),
-            topLeft = Offset(px + pw * 0.66f - armSwing, py + ph * 0.38f + bobY),
-            size = Size(pw * 0.22f, ph * 0.20f),
-            cornerRadius = CornerRadius(pw * 0.08f, pw * 0.08f)
-        )
-
-        // 4. Hero Torso (cobalt blue tunic + highlight + belt)
-        drawRoundRect(
-            color = HeroSuitBlue.copy(alpha = alpha),
-            topLeft = Offset(px + pw * 0.16f, py + ph * 0.32f + bobY),
-            size = Size(pw * 0.68f, ph * 0.37f),
-            cornerRadius = CornerRadius(pw * 0.12f, pw * 0.12f)
-        )
-        // Chest armor highlight
-        drawRoundRect(
-            color = HeroSuitLight.copy(alpha = alpha),
-            topLeft = Offset(px + pw * 0.42f, py + ph * 0.36f + bobY),
-            size = Size(pw * 0.34f, ph * 0.20f),
-            cornerRadius = CornerRadius(pw * 0.06f, pw * 0.06f)
-        )
-        // Belt + gold buckle
-        drawRect(
-            color = HeroBeltNavy.copy(alpha = alpha),
-            topLeft = Offset(px + pw * 0.16f, py + ph * 0.60f + bobY),
-            size = Size(pw * 0.68f, ph * 0.08f)
-        )
-        drawRect(
-            color = HudGoldStar.copy(alpha = alpha),
-            topLeft = Offset(px + pw * 0.56f, py + ph * 0.60f + bobY),
-            size = Size(pw * 0.16f, ph * 0.08f)
-        )
-
-        // 5. Scarf collar
-        drawRoundRect(
-            color = HeroScarfRed.copy(alpha = alpha),
-            topLeft = Offset(px + pw * 0.18f, py + ph * 0.28f + bobY),
-            size = Size(pw * 0.66f, ph * 0.10f),
-            cornerRadius = CornerRadius(pw * 0.06f, pw * 0.06f)
-        )
-
-        // 6. Head (warm skin + styled dark spiky hair + expressive eye)
-        drawRoundRect(
-            color = HeroSkinTone.copy(alpha = alpha),
-            topLeft = Offset(px + pw * 0.18f, py + ph * 0.06f + bobY),
-            size = Size(pw * 0.68f, ph * 0.25f),
-            cornerRadius = CornerRadius(pw * 0.14f, pw * 0.14f)
-        )
-        // Dark hair cap & back locks
-        drawRoundRect(
-            color = HeroHairDark.copy(alpha = alpha),
-            topLeft = Offset(px + pw * 0.14f, py + bobY),
-            size = Size(pw * 0.72f, ph * 0.12f),
-            cornerRadius = CornerRadius(pw * 0.10f, pw * 0.10f)
-        )
-        drawRect(
-            color = HeroHairDark.copy(alpha = alpha),
-            topLeft = Offset(px + pw * 0.14f, py + ph * 0.08f + bobY),
-            size = Size(pw * 0.22f, ph * 0.18f)
-        )
-        // Red headband stripe
-        drawRect(
-            color = HeroScarfRed.copy(alpha = alpha),
-            topLeft = Offset(px + pw * 0.16f, py + ph * 0.09f + bobY),
-            size = Size(pw * 0.68f, ph * 0.05f)
-        )
-        // Expressive eye looking forward
-        drawRect(
-            color = Color.White.copy(alpha = alpha),
-            topLeft = Offset(px + pw * 0.60f, py + ph * 0.16f + bobY),
-            size = Size(pw * 0.18f, ph * 0.09f)
-        )
-        drawRect(
-            color = SilhouetteBlack.copy(alpha = alpha),
-            topLeft = Offset(px + pw * 0.68f, py + ph * 0.17f + bobY),
-            size = Size(pw * 0.10f, ph * 0.07f)
-        )
-
-        // 7. Front leg & boot
-        val frontLegX = px + pw * 0.44f + legSwing
-        drawRoundRect(
-            color = HeroSuitBlue.copy(alpha = alpha),
-            topLeft = Offset(frontLegX, legTopY),
-            size = Size(pw * 0.28f, ph * 0.24f),
-            cornerRadius = CornerRadius(pw * 0.08f, pw * 0.08f)
-        )
-        drawRoundRect(
-            color = HeroBootDark.copy(alpha = alpha),
-            topLeft = Offset(frontLegX - pw * 0.02f, py + ph * 0.86f),
-            size = Size(pw * 0.36f, ph * 0.14f),
-            cornerRadius = CornerRadius(pw * 0.06f, pw * 0.06f)
-        )
-
-        // 8. Front arm & fist
-        val frontArmX = px + pw * 0.28f + armSwing
-        drawRoundRect(
-            color = HeroSuitLight.copy(alpha = alpha),
-            topLeft = Offset(frontArmX, py + ph * 0.38f + bobY),
-            size = Size(pw * 0.24f, ph * 0.18f),
-            cornerRadius = CornerRadius(pw * 0.08f, pw * 0.08f)
-        )
-        drawRoundRect(
-            color = HeroSkinTone.copy(alpha = alpha),
-            topLeft = Offset(frontArmX + pw * 0.03f, py + ph * 0.52f + bobY),
-            size = Size(pw * 0.20f, ph * 0.08f),
-            cornerRadius = CornerRadius(pw * 0.05f, pw * 0.05f)
-        )
-    }
-}
-
 @Composable
-private fun GoldStarBadge(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        val outerR = size.minDimension / 2f
-        val innerR = outerR * 0.45f
-        val path = Path()
-        for (i in 0 until 10) {
-            val r = if (i % 2 == 0) outerR else innerR
-            val angle = Math.toRadians((i * 36.0) - 90.0)
-            val x = cx + (cos(angle) * r).toFloat()
-            val y = cy + (sin(angle) * r).toFloat()
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        path.close()
-        drawPath(path, HudGoldStar)
-    }
-}
-
-@Composable
-private fun PixelHeartIcon(modifier: Modifier = Modifier) {
+private fun CartoonHeartIcon(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -1217,14 +1010,14 @@ private fun PixelHeartIcon(modifier: Modifier = Modifier) {
             cubicTo(w * 0.96f, h * 0.36f, w * 0.88f, h * 0.64f, w * 0.50f, h * 0.90f)
             close()
         }
-        drawPath(path, SpikeBrightRed)
-        drawPath(path, SilhouetteBlack, style = Stroke(width = 2.2f, join = StrokeJoin.Round))
-        drawCircle(Color.White.copy(alpha = 0.75f), radius = w * 0.08f, center = Offset(w * 0.30f, h * 0.32f))
+        drawPath(path, Color(0xFFFF4D4D))
+        drawPath(path, CartoonPalette.Ink, style = Stroke(width = 3.2f, join = StrokeJoin.Round))
+        drawCircle(Color.White.copy(alpha = 0.82f), radius = w * 0.09f, center = Offset(w * 0.30f, h * 0.32f))
     }
 }
 
 @Composable
-private fun RetroDirectionalControl(
+private fun CartoonDirectionalControl(
     pointingLeft: Boolean,
     pressed: Boolean,
     contentDesc: String,
@@ -1233,7 +1026,7 @@ private fun RetroDirectionalControl(
 ) {
     Box(
         modifier = Modifier
-            .size(width = 92.dp, height = 56.dp)
+            .size(width = 88.dp, height = 62.dp)
             .testTag(tag)
             .semantics { this.contentDescription = contentDesc }
             .pointerInput(Unit) {
@@ -1248,55 +1041,62 @@ private fun RetroDirectionalControl(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val c = 11.dp.toPx()
-            val outer = octagonPath(0f, 0f, w, h, c)
-            val inset = 4.dp.toPx()
-            val inner = octagonPath(inset, inset, w - inset * 2f, h - inset * 2f, (c - 2.dp.toPx()).coerceAtLeast(4f))
+            val cr = CornerRadius(18.dp.toPx(), 18.dp.toPx())
+            val lip = if (pressed) 1.5.dp.toPx() else 5.dp.toPx()
+            val topCol = if (pressed) CartoonPalette.GoldTop else CartoonPalette.BlueTop.copy(alpha = 0.88f)
+            val botCol = if (pressed) CartoonPalette.GoldBottom else CartoonPalette.BlueBottom.copy(alpha = 0.88f)
+            val lipCol = if (pressed) CartoonPalette.GoldLip else CartoonPalette.BlueLip
 
-            drawPath(outer, color = if (pressed) SilhouetteBlack else ArcadeGreen)
-            drawPath(
-                outer,
-                color = CreamText,
-                style = Stroke(width = 2.5.dp.toPx(), join = StrokeJoin.Miter)
+            // Comic outer border + 3D bottom lip
+            drawRoundRect(CartoonPalette.Ink, Offset.Zero, Size(w, h), cr)
+            val innerPad = 3.dp.toPx()
+            val innerCr = CornerRadius(15.dp.toPx(), 15.dp.toPx())
+            drawRoundRect(lipCol, Offset(innerPad, innerPad), Size(w - innerPad * 2f, h - innerPad * 2f), innerCr)
+            drawRoundRect(
+                Brush.verticalGradient(listOf(topCol, botCol)),
+                Offset(innerPad, innerPad),
+                Size(w - innerPad * 2f, h - innerPad * 2f - lip),
+                innerCr
             )
-            drawPath(
-                inner,
-                color = if (pressed) ArcadeGreenBright else ArcadeGreenDark,
-                style = Stroke(width = 2.dp.toPx(), join = StrokeJoin.Miter)
+            // Glossy top reflection
+            drawRoundRect(
+                Color.White.copy(alpha = 0.34f),
+                Offset(innerPad + 6.dp.toPx(), innerPad + 3.dp.toPx()),
+                Size(w - innerPad * 2f - 12.dp.toPx(), 12.dp.toPx()),
+                CornerRadius(6.dp.toPx(), 6.dp.toPx())
             )
 
-            // Crisp bold directional arrow inside
-            val arrowColor = if (pressed) ArcadeGreenBright else Color.White
             val cx = w / 2f
-            val cy = h / 2f
-            val shaftH = 4.5.dp.toPx()
+            val cy = (h - lip) / 2f
+            val shaftH = 5.dp.toPx()
             val arrowPath = Path().apply {
                 if (pointingLeft) {
                     moveTo(cx - 15.dp.toPx(), cy)
-                    lineTo(cx - 2.dp.toPx(), cy - 11.dp.toPx())
-                    lineTo(cx - 2.dp.toPx(), cy - shaftH)
+                    lineTo(cx - 1.dp.toPx(), cy - 12.dp.toPx())
+                    lineTo(cx - 1.dp.toPx(), cy - shaftH)
                     lineTo(cx + 14.dp.toPx(), cy - shaftH)
                     lineTo(cx + 14.dp.toPx(), cy + shaftH)
-                    lineTo(cx - 2.dp.toPx(), cy + shaftH)
-                    lineTo(cx - 2.dp.toPx(), cy + 11.dp.toPx())
+                    lineTo(cx - 1.dp.toPx(), cy + shaftH)
+                    lineTo(cx - 1.dp.toPx(), cy + 12.dp.toPx())
                 } else {
                     moveTo(cx + 15.dp.toPx(), cy)
-                    lineTo(cx + 2.dp.toPx(), cy - 11.dp.toPx())
-                    lineTo(cx + 2.dp.toPx(), cy - shaftH)
+                    lineTo(cx + 1.dp.toPx(), cy - 12.dp.toPx())
+                    lineTo(cx + 1.dp.toPx(), cy - shaftH)
                     lineTo(cx - 14.dp.toPx(), cy - shaftH)
                     lineTo(cx - 14.dp.toPx(), cy + shaftH)
-                    lineTo(cx + 2.dp.toPx(), cy + shaftH)
-                    lineTo(cx + 2.dp.toPx(), cy + 11.dp.toPx())
+                    lineTo(cx + 1.dp.toPx(), cy + shaftH)
+                    lineTo(cx + 1.dp.toPx(), cy + 12.dp.toPx())
                 }
                 close()
             }
-            drawPath(arrowPath, color = arrowColor)
+            drawPath(arrowPath, Color.White)
+            drawPath(arrowPath, CartoonPalette.Ink, style = Stroke(width = 2.dp.toPx(), join = StrokeJoin.Round))
         }
     }
 }
 
 @Composable
-private fun RetroJumpControl(
+private fun CartoonJumpControl(
     pressed: Boolean,
     contentDesc: String,
     tag: String,
@@ -1304,7 +1104,7 @@ private fun RetroJumpControl(
 ) {
     Box(
         modifier = Modifier
-            .size(width = 96.dp, height = 58.dp)
+            .size(width = 96.dp, height = 68.dp)
             .testTag(tag)
             .semantics { this.contentDescription = contentDesc }
             .pointerInput(Unit) {
@@ -1319,91 +1119,128 @@ private fun RetroJumpControl(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val c = 11.dp.toPx()
-            val outer = octagonPath(0f, 0f, w, h, c)
-            val inset = 4.dp.toPx()
-            val inner = octagonPath(inset, inset, w - inset * 2f, h - inset * 2f, (c - 2.dp.toPx()).coerceAtLeast(4f))
+            val cr = CornerRadius(20.dp.toPx(), 20.dp.toPx())
+            val lip = if (pressed) 1.5.dp.toPx() else 5.5.dp.toPx()
+            val topCol = if (pressed) CartoonPalette.GoldTop else CartoonPalette.GreenTop.copy(alpha = 0.92f)
+            val botCol = if (pressed) CartoonPalette.GoldBottom else CartoonPalette.GreenBottom.copy(alpha = 0.92f)
+            val lipCol = if (pressed) CartoonPalette.GoldLip else CartoonPalette.GreenLip
 
-            drawPath(outer, color = if (pressed) SilhouetteBlack else ArcadeGreen)
-            drawPath(
-                outer,
-                color = CreamText,
-                style = Stroke(width = 2.5.dp.toPx(), join = StrokeJoin.Miter)
+            drawRoundRect(CartoonPalette.Ink, Offset.Zero, Size(w, h), cr)
+            val innerPad = 3.dp.toPx()
+            val innerCr = CornerRadius(17.dp.toPx(), 17.dp.toPx())
+            drawRoundRect(lipCol, Offset(innerPad, innerPad), Size(w - innerPad * 2f, h - innerPad * 2f), innerCr)
+            drawRoundRect(
+                Brush.verticalGradient(listOf(topCol, botCol)),
+                Offset(innerPad, innerPad),
+                Size(w - innerPad * 2f, h - innerPad * 2f - lip),
+                innerCr
             )
-            drawPath(
-                inner,
-                color = if (pressed) ArcadeGreenBright else ArcadeGreenDark,
-                style = Stroke(width = 2.dp.toPx(), join = StrokeJoin.Miter)
+            drawRoundRect(
+                Color.White.copy(alpha = 0.36f),
+                Offset(innerPad + 6.dp.toPx(), innerPad + 3.dp.toPx()),
+                Size(w - innerPad * 2f - 12.dp.toPx(), 13.dp.toPx()),
+                CornerRadius(6.dp.toPx(), 6.dp.toPx())
             )
 
-            // Crisp upward jump triangle inside
-            val iconColor = if (pressed) ArcadeGreenBright else Color.White
             val cx = w / 2f
-            val cy = h / 2f
+            val cy = (h - lip) / 2f
             val tri = Path().apply {
-                moveTo(cx, cy - 11.dp.toPx())
-                lineTo(cx + 14.dp.toPx(), cy + 10.dp.toPx())
-                lineTo(cx - 14.dp.toPx(), cy + 10.dp.toPx())
+                moveTo(cx, cy - 13.dp.toPx())
+                lineTo(cx + 15.dp.toPx(), cy + 10.dp.toPx())
+                lineTo(cx - 15.dp.toPx(), cy + 10.dp.toPx())
                 close()
             }
-            drawPath(tri, color = iconColor)
+            drawPath(tri, Color.White)
             drawPath(
                 tri,
-                color = iconColor,
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                CartoonPalette.Ink,
+                style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
         }
     }
 }
 
-private fun octagonPath(x: Float, y: Float, w: Float, h: Float, c: Float): Path {
-    return Path().apply {
-        moveTo(x + c, y)
-        lineTo(x + w - c, y)
-        lineTo(x + w, y + c)
-        lineTo(x + w, y + h - c)
-        lineTo(x + w - c, y + h)
-        lineTo(x + c, y + h)
-        lineTo(x, y + h - c)
-        lineTo(x, y + c)
-        close()
-    }
-}
-
 @Composable
-private fun GameModalOverlay(
+private fun CartoonGameModal(
     title: String,
+    ribbonTop: Color,
+    ribbonBottom: Color,
     content: @Composable () -> Unit
 ) {
+    val cardShape = RoundedCornerShape(24.dp)
+    val innerShape = RoundedCornerShape(21.dp)
+
+    val popAnim = remember { Animatable(0f) }
+    LaunchedEffect(title) {
+        popAnim.snapTo(0f)
+        popAnim.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            )
+        )
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(SilhouetteBlack.copy(alpha = 0.68f)),
+            .background(Color(0xFF0F172A).copy(alpha = 0.65f * popAnim.value.coerceIn(0f, 1f))),
         contentAlignment = Alignment.Center
     ) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = CrimsonDeep),
-            border = BorderStroke(2.5.dp, SandyPlatform),
-            shape = RoundedCornerShape(10.dp),
+        Box(
             modifier = Modifier
                 .padding(16.dp)
-                .widthIn(max = 380.dp)
+                .widthIn(max = 390.dp)
                 .fillMaxWidth()
+                .graphicsLayer {
+                    val p = popAnim.value
+                    cameraDistance = 14f * density
+                    rotationX = (1f - p) * 22f
+                    val s = 0.82f + 0.18f * p
+                    scaleX = s
+                    scaleY = s
+                    alpha = p.coerceIn(0f, 1f)
+                }
+                .clip(cardShape)
+                .background(CartoonPalette.Ink, cardShape)
+                .padding(3.5.dp)
+                .clip(innerShape)
+                .background(CartoonPalette.CreamDeep, innerShape)
+                .padding(bottom = 5.dp)
+                .clip(innerShape)
+                .background(CartoonPalette.Cream)
         ) {
             Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(18.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = CoralTitle,
-                    textAlign = TextAlign.Center
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.horizontalGradient(listOf(ribbonTop, ribbonBottom)))
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CartoonOutlinedText(
+                        text = title,
+                        fontSize = 24.sp,
+                        color = Color.White,
+                        strokeWidth = 6f
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(CartoonPalette.Ink)
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                content()
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    content()
+                }
             }
         }
     }

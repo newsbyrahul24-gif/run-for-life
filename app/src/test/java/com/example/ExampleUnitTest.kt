@@ -10,6 +10,7 @@ import com.example.audio.RetroSoundEffect
 import com.example.audio.RetroSoundEngine
 import com.example.game.GameEngine
 import com.example.game.GameInputState
+import com.example.game.PlatformKind
 import com.example.game.StageDefinitions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -42,13 +43,139 @@ class ExampleUnitTest {
     }
 
     @Test
+    fun all_hundred_stages_have_unique_names_and_layouts() {
+        val stages = StageDefinitions.getAllStages()
+        assertEquals(100, stages.size)
+
+        val uniqueNames = stages.map { it.name.trim().uppercase() }.toSet()
+        assertEquals("Every level must have a unique name", 100, uniqueNames.size)
+
+        val numberedCloneRegex = Regex(""".*\s\d+$""")
+        stages.forEach { stage ->
+            assertTrue(
+                "Stage ${stage.number} name '${stage.name}' looks like a recycled numbered clone",
+                !numberedCloneRegex.matches(stage.name.trim())
+            )
+            assertTrue("Stage ${stage.number} subtitle must not be blank", stage.subtitle.isNotBlank())
+        }
+
+        val layoutSignatures = stages.map { stage ->
+            val plats = stage.platforms.joinToString(";") {
+                "${it.baseX.toInt()},${it.baseY.toInt()},${it.width.toInt()},${it.kind.name},${it.slideDeltaX.toInt()}"
+            }
+            val spikes = stage.spikes.joinToString(";") {
+                "${it.x.toInt()},${it.baseY.toInt()},${it.width.toInt()},${it.direction.name},${it.hidden}"
+            }
+            val saws = stage.saws.joinToString(";") {
+                "${it.startX.toInt()},${it.centerY.toInt()},${it.patrolMinX.toInt()}-${it.patrolMaxX.toInt()},${it.speed.toInt()}"
+            }
+            val crushers = stage.crushers.joinToString(";") {
+                "${it.x.toInt()},${it.startY.toInt()},${it.width.toInt()},${it.dropDistance.toInt()}"
+            }
+            val door = "${stage.exitDoor.baseX.toInt()},${stage.exitDoor.trollShiftsRemaining},${stage.exitDoor.shiftDistance.toInt()}"
+            "$plats|$spikes|$saws|$crushers|$door"
+        }.toSet()
+        assertEquals("Every level must have a distinct layout signature", 100, layoutSignatures.size)
+    }
+
+    @Test
+    fun all_hundred_stages_are_physically_solvable() {
+        val maxSafeGap = 175f // Max flat jump ~195px + ~30px coyote time
+        val maxSafeRise = 85f // Max jump height ~130px
+        val stages = StageDefinitions.getAllStages()
+
+        stages.forEach { stage ->
+            val firstPlat = stage.platforms.first()
+            assertTrue(
+                "Stage ${stage.number} spawn (${stage.startX}) must rest on first platform",
+                stage.startX >= firstPlat.baseX && stage.startX <= firstPlat.baseX + firstPlat.width
+            )
+
+            // Spawn zone safety check
+            stage.spikes.forEach { spike ->
+                assertTrue(
+                    "Stage ${stage.number} spike at ${spike.x} overlaps spawn zone",
+                    spike.x + spike.width < stage.startX - 10f || spike.x > stage.startX + 45f
+                )
+            }
+            stage.crushers.forEach { crusher ->
+                assertTrue(
+                    "Stage ${stage.number} crusher at ${crusher.x} overlaps spawn zone",
+                    crusher.x + crusher.width < stage.startX - 10f || crusher.x > stage.startX + 45f
+                )
+            }
+
+            // Build main floor progression excluding optional elevated fakeout roofs
+            val mainPath = mutableListOf(firstPlat)
+            for (i in 1 until stage.platforms.size) {
+                val cand = stage.platforms[i]
+                val prev = mainPath.last()
+                val overlapsHorizontally = cand.baseX < prev.baseX + prev.width - 10f &&
+                    cand.baseX + cand.width > prev.baseX + 10f
+                val isElevatedOptionalRoof = overlapsHorizontally && cand.baseY < prev.baseY - 40f
+                if (!isElevatedOptionalRoof) {
+                    mainPath.add(cand)
+                }
+            }
+
+            for (i in 0 until mainPath.size - 1) {
+                val a = mainPath[i]
+                val b = mainPath[i + 1]
+                val aMinRight = a.baseX + a.width + if (a.kind == PlatformKind.SLIDING && a.slideDeltaX < 0f) a.slideDeltaX else 0f
+                val bMaxLeft = b.baseX + if (b.kind == PlatformKind.SLIDING && b.slideDeltaX > 0f) b.slideDeltaX else 0f
+                val worstCaseGap = bMaxLeft - aMinRight
+                assertTrue(
+                    "Stage ${stage.number} gap between plat ${a.id} and ${b.id} is too wide ($worstCaseGap px)",
+                    worstCaseGap <= maxSafeGap
+                )
+                val rise = a.baseY - b.baseY
+                assertTrue(
+                    "Stage ${stage.number} step-up between plat ${a.id} and ${b.id} is too high ($rise px)",
+                    rise <= maxSafeRise
+                )
+            }
+        }
+    }
+
+    @Test
+    fun worlds_strictly_increase_in_difficulty() {
+        val stages = StageDefinitions.getAllStages()
+        val worldDifficulty = (0 until 10).map { worldIdx ->
+            val worldStages = stages.subList(worldIdx * 10, worldIdx * 10 + 10)
+            val avgHazards = worldStages.map { it.spikes.size + it.saws.size + it.crushers.size }.average()
+            val avgLength = worldStages.map { it.worldWidth.toDouble() }.average()
+            val avgDoorShifts = worldStages.map { it.exitDoor.trollShiftsRemaining.toDouble() }.average()
+            val avgSawSpeed = worldStages.flatMap { it.saws }.map { it.speed.toDouble() }.takeIf { it.isNotEmpty() }?.average() ?: 0.0
+            val avgCrumbleTightness = worldStages.flatMap { it.platforms }
+                .filter { it.kind == PlatformKind.COLLAPSING }
+                .map { (0.20 - it.collapseDelay).coerceAtLeast(0.0) }
+                .takeIf { it.isNotEmpty() }?.average() ?: 0.0
+            // Composite difficulty index
+            avgHazards * 10.0 + avgDoorShifts * 15.0 + avgLength * 0.02 + avgSawSpeed * 0.05 + avgCrumbleTightness * 100.0
+        }
+        for (w in 0 until 9) {
+            assertTrue(
+                "World ${w + 2} (${worldDifficulty[w + 1]}) must be harder than World ${w + 1} (${worldDifficulty[w]})",
+                worldDifficulty[w + 1] > worldDifficulty[w]
+            )
+        }
+    }
+
+    @Test
     fun endless_runner_advances_forward_and_scores() {
         val sound = RetroSoundEngine().apply { enabled = false }
         val engine = GameEngine(sound)
         engine.startEndless()
+        assertEquals(2, engine.hearts)
         val startX = engine.playerX
-        repeat(45) {
+        // Must NOT auto-run without pressing buttons
+        repeat(30) {
             engine.update(0.016f, GameInputState(), 800f)
+        }
+        assertEquals(startX, engine.playerX, 0.01f)
+        // Advances cleanly when player presses Right
+        repeat(45) {
+            engine.update(0.016f, GameInputState(rightPressed = true), 800f)
         }
         assertTrue(engine.playerX > startX)
         assertTrue(engine.currentDistanceMeters() > 0)

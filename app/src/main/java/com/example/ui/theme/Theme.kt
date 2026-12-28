@@ -8,31 +8,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 
 private val RunForLifeColorScheme = darkColorScheme(
-    primary = SandyPlatform,
-    onPrimary = SilhouetteBlack,
-    primaryContainer = PauseBoxBg,
-    onPrimaryContainer = SandyPlatform,
-    secondary = CoralTitle,
-    onSecondary = CreamText,
-    secondaryContainer = TerracottaCloudDark,
-    onSecondaryContainer = CreamText,
-    tertiary = DoorActiveYellow,
-    onTertiary = SilhouetteBlack,
-    background = CrimsonSky,
-    onBackground = CreamText,
-    surface = CrimsonDeep,
-    onSurface = CreamText,
-    surfaceVariant = AmberOchreDeep,
-    onSurfaceVariant = SandyPlatform,
-    outline = SandyPlatformDark,
-    error = SpikeDangerRed,
-    onError = CreamText
+    primary = AccentAmber,
+    onPrimary = TwilightAbyss,
+    primaryContainer = TwilightCardElevated,
+    onPrimaryContainer = AccentAmber,
+    secondary = AccentEmerald,
+    onSecondary = TwilightAbyss,
+    secondaryContainer = TwilightCard,
+    onSecondaryContainer = TextPrimary,
+    tertiary = AccentCyan,
+    onTertiary = TwilightAbyss,
+    background = TwilightAbyss,
+    onBackground = TextPrimary,
+    surface = TwilightSurface,
+    onSurface = TextPrimary,
+    surfaceVariant = TwilightCard,
+    onSurfaceVariant = TextSecondary,
+    outline = TwilightBorder,
+    error = AccentRose,
+    onError = TextPrimary
 )
 
 private val RunForLifeShapes = Shapes(
-    small = RoundedCornerShape(4.dp),
-    medium = RoundedCornerShape(8.dp),
-    large = RoundedCornerShape(12.dp)
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp)
 )
 
 @Composable

@@ -21,9 +21,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.ads.AdMobConsentManager
 import com.example.ads.AdMobSdkState
 import com.example.ads.InterstitialAdManager
 import com.example.ads.RewardedAdManager
+import com.example.ads.findActivity
 import com.example.data.AppDatabase
 import com.example.data.GameRepository
 import com.example.data.UiState
@@ -39,6 +41,7 @@ import com.example.ui.theme.RunForLifeTheme
 private const val ROUTE_SPLASH = "splash"
 private const val ROUTE_WORLD_MAP = "world_map"
 private const val ROUTE_STAGE = "stage/{stageNumber}"
+private const val ROUTE_ENDLESS = "endless"
 private const val ROUTE_RECORDS = "records"
 private const val ROUTE_PRIVACY_POLICY = "privacy_policy"
 
@@ -82,10 +85,22 @@ fun RunForLifeApp() {
     val rewardedAdManager = remember(appContext) { RewardedAdManager(appContext) }
     val interstitialAdManager = remember(appContext) { InterstitialAdManager(appContext) }
 
+    val privacyOptionsRequired by AdMobConsentManager.privacyOptionsRequired.collectAsStateWithLifecycle()
+    val hostActivity = LocalContext.current.findActivity()
+
     LaunchedEffect(rewardedAdManager, interstitialAdManager) {
-        AdMobSdkState.ensureInitialized(appContext)
-        rewardedAdManager.initializeAndPreload()
-        interstitialAdManager.initializeAndPreload()
+        val initAds: () -> Unit = {
+            AdMobSdkState.ensureInitialized(appContext)
+            rewardedAdManager.initializeAndPreload()
+            interstitialAdManager.initializeAndPreload()
+        }
+        if (hostActivity != null) {
+            AdMobConsentManager.gatherConsent(hostActivity) { canRequestAds ->
+                if (canRequestAds) initAds()
+            }
+        } else {
+            initAds()
+        }
     }
 
     DisposableEffect(rewardedAdManager, interstitialAdManager) {
@@ -115,11 +130,16 @@ fun RunForLifeApp() {
                 stagesState = stagesState,
                 mutationError = mutationError,
                 rewardedAdManager = rewardedAdManager,
+                privacyOptionsRequired = privacyOptionsRequired,
                 onDismissError = viewModel::dismissError,
                 onPlayStage = { stage -> navController.navigate("stage/$stage") },
+                onPlayEndless = { navController.navigate(ROUTE_ENDLESS) },
                 onUnlockStageViaAd = viewModel::unlockStageViaAd,
                 onOpenRecords = { navController.navigate(ROUTE_RECORDS) },
                 onOpenPrivacyPolicy = { navController.navigate(ROUTE_PRIVACY_POLICY) },
+                onOpenAdPrivacyOptions = {
+                    hostActivity?.let { AdMobConsentManager.showPrivacyOptionsForm(it) }
+                },
                 onToggleSound = viewModel::toggleSound,
                 onUpdateDisplayName = viewModel::updateDisplayName
             )
@@ -133,6 +153,20 @@ fun RunForLifeApp() {
             GamePlayScreen(
                 mode = GameMode.STAGE,
                 initialStageNumber = stageNum,
+                bestEndlessScore = bestEndlessScore,
+                soundEngine = viewModel.soundEngine,
+                rewardedAdManager = rewardedAdManager,
+                interstitialAdManager = interstitialAdManager,
+                onEndlessRunFinished = viewModel::recordEndlessRun,
+                onStageOutcome = viewModel::recordStageOutcome,
+                onExitToMap = { navController.popBackStack() }
+            )
+        }
+
+        composable(ROUTE_ENDLESS) {
+            GamePlayScreen(
+                mode = GameMode.ENDLESS,
+                initialStageNumber = 0,
                 bestEndlessScore = bestEndlessScore,
                 soundEngine = viewModel.soundEngine,
                 rewardedAdManager = rewardedAdManager,

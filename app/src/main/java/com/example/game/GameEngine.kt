@@ -191,7 +191,7 @@ class GameEngine(
         wasJumpHeld = false
         squashX = 1f
         squashY = 1f
-        maxHearts = 1
+        maxHearts = if (mode == GameMode.ENDLESS) 2 else 1
         hearts = maxHearts
         invulnerableTimer = 0f
         isPaused = false
@@ -222,6 +222,24 @@ class GameEngine(
         soundEngine.playMilestone()
         spawnBurst(playerX + PLAYER_WIDTH / 2f, playerY + PLAYER_HEIGHT / 2f, 16, 0xFFFFD426)
         showNotice("SHIELD HEART ACTIVE!")
+    }
+
+    fun reviveEndlessWithExtraLife() {
+        if (mode != GameMode.ENDLESS || !isDead) return
+        isDead = false
+        isPaused = false
+        causeOfDeath = ""
+        playerX = lastSafeX
+        playerY = lastSafeY
+        playerVx = 0f
+        playerVy = 0f
+        airJumpsLeft = 1
+        maxHearts = 2
+        hearts = 2
+        invulnerableTimer = 2.0f
+        soundEngine.playMilestone()
+        spawnBurst(playerX + PLAYER_WIDTH / 2f, playerY + PLAYER_HEIGHT / 2f, 20, 0xFFFFD426)
+        showNotice("REVIVED! EXTRA LIFE!")
     }
 
     fun update(dtSeconds: Float, input: GameInputState, viewportWorldWidth: Float) {
@@ -269,32 +287,23 @@ class GameEngine(
             jumpBufferTimer = max(0f, jumpBufferTimer - dt)
         }
 
-        // Horizontal speed
+        // Horizontal speed (100% manual button control in both Stage & Endless modes)
         val distanceMeters = currentDistanceMeters()
-        if (mode == GameMode.ENDLESS) {
-            val baseAutoSpeed = min(
-                ENDLESS_MAX_SPEED,
-                ENDLESS_BASE_SPEED + distanceMeters * 0.65f
-            )
-            val paceOffset = when {
-                input.rightPressed && !input.leftPressed -> 115f
-                input.leftPressed && !input.rightPressed -> -115f
-                else -> 0f
-            }
-            playerVx = (baseAutoSpeed + paceOffset).coerceIn(150f, ENDLESS_MAX_SPEED + 120f)
-            facingRight = true
+        val moveSpeed = if (mode == GameMode.ENDLESS) {
+            min(STAGE_MOVE_SPEED + 40f, STAGE_MOVE_SPEED + distanceMeters * 0.12f)
         } else {
-            playerVx = when {
-                input.leftPressed && !input.rightPressed -> {
-                    facingRight = false
-                    -STAGE_MOVE_SPEED
-                }
-                input.rightPressed && !input.leftPressed -> {
-                    facingRight = true
-                    STAGE_MOVE_SPEED
-                }
-                else -> 0f
+            STAGE_MOVE_SPEED
+        }
+        playerVx = when {
+            input.leftPressed && !input.rightPressed -> {
+                facingRight = false
+                -moveSpeed
             }
+            input.rightPressed && !input.leftPressed -> {
+                facingRight = true
+                moveSpeed
+            }
+            else -> 0f
         }
 
         // Execute jump from ground/coyote or double-jump in Endless
@@ -333,7 +342,7 @@ class GameEngine(
         // Move X and resolve horizontal collisions
         val prevX = playerX
         playerX += playerVx * dt
-        if (mode == GameMode.STAGE && playerX < 0f) {
+        if (playerX < 0f) {
             playerX = 0f
         }
         val stageLimit = if (mode == GameMode.STAGE) StageDefinitions.getStage(stageNumber).worldWidth - PLAYER_WIDTH else Float.MAX_VALUE
