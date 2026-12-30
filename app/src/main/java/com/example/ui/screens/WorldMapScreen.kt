@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -382,6 +383,15 @@ fun WorldMapScreen(
                                         fontSize = 12.sp,
                                         color = if (isWorldLocked) Color.White else CartoonPalette.Ink
                                     )
+                                    if (!isWorldLocked && !isWorldComplete && clearedInTab > 0) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(CartoonPalette.GreenBottom)
+                                                .border(1.dp, CartoonPalette.Ink, CircleShape)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -517,32 +527,47 @@ fun WorldMapScreen(
                             cameraDistance = 12f * density
                             rotationX = sin(mapTimeSec * 1.4f) * 3f
                         }
-                        .width(168.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(islandPalette.ink, RoundedCornerShape(10.dp))
-                        .padding(2.4.dp)
-                        .clip(RoundedCornerShape(7.6.dp))
-                        .background(CartoonPalette.CreamDeep, RoundedCornerShape(7.6.dp))
-                        .padding(bottom = 3.dp)
-                        .clip(RoundedCornerShape(7.6.dp))
-                        .background(islandPalette.signBg)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .width(178.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(islandPalette.ink, RoundedCornerShape(12.dp))
+                        .padding(2.6.dp)
+                        .clip(RoundedCornerShape(9.4.dp))
+                        .background(CartoonPalette.CreamDeep, RoundedCornerShape(9.4.dp))
+                        .padding(bottom = 3.5.dp)
+                        .clip(RoundedCornerShape(9.4.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFFFFFDF5), islandPalette.signBg)
+                            )
+                        )
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Text(
-                            text = "${activeBiome.badge} • ${activeBiome.name}",
-                            fontFamily = CartoonDisplayFamily,
-                            fontSize = 11.sp,
-                            letterSpacing = 0.5.sp,
-                            color = islandPalette.ink,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Star,
+                                contentDescription = null,
+                                tint = CartoonPalette.GoldBottom,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = "${activeBiome.badge} • ${activeBiome.name}",
+                                fontFamily = CartoonDisplayFamily,
+                                fontSize = 11.sp,
+                                letterSpacing = 0.5.sp,
+                                color = islandPalette.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -620,7 +645,8 @@ fun WorldMapScreen(
                                 isFrontier = isFrontier,
                                 isUnlocked = isUnlocked,
                                 canUnlockWithAd = canUnlockWithAd,
-                                bounceOffset = if (isFrontier) -bounceVal * 7f else 0f
+                                bounceOffset = if (isFrontier) -bounceVal * 7f else 0f,
+                                timeSec = mapTimeSec
                             )
                         }
 
@@ -715,17 +741,56 @@ fun WorldMapScreen(
                     )
                 }
 
+                // Bottom-Left Floating Prev-World Button for quick balanced navigation
+                val prevWorldIdx = (selectedWorld + 9) % 10
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 10.dp, bottom = 10.dp)
+                        .graphicsLayer {
+                            translationY = -portalBobPx * 0.5f
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    CartoonIconButton(
+                        onClick = { selectedWorld = prevWorldIdx },
+                        topColor = CartoonPalette.SlateTop,
+                        bottomColor = CartoonPalette.SlateBottom,
+                        lipColor = CartoonPalette.SlateLip,
+                        modifier = Modifier.testTag("prev_world_portal")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Previous World W${prevWorldIdx + 1}",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(islandPalette.ink.copy(alpha = 0.8f))
+                            .padding(horizontal = 6.dp, vertical = 1.dp)
+                    ) {
+                        Text(
+                            text = "W${prevWorldIdx + 1}",
+                            fontFamily = CartoonDisplayFamily,
+                            fontSize = 8.5.sp,
+                            color = Color.White
+                        )
+                    }
+                }
+
                 // Bottom-Right Floating Mini-Island Content: Glowing Blue Next-World Arrow Portal (synced with portalBobPx!)
                 val nextWorldIdx = (selectedWorld + 1) % 10
                 val portalShape = RoundedCornerShape(14.dp)
-                Box(
+                Column(
                     modifier = Modifier
                         .offset(
                             x = maxWidth * 0.86f - 30.dp,
-                            y = maxHeight * 0.79f - 22.dp
+                            y = maxHeight * 0.79f - 26.dp
                         )
-                        .minimumInteractiveComponentSize()
-                        .size(width = 60.dp, height = 42.dp)
                         .graphicsLayer {
                             cameraDistance = 12f * density
                             translationY = portalBobPx
@@ -733,28 +798,50 @@ fun WorldMapScreen(
                             scaleX = ps
                             scaleY = ps
                             rotationY = sin(mapTimeSec * 2.2f) * 8f
-                        }
-                        .clip(portalShape)
-                        .background(islandPalette.ink, portalShape)
-                        .padding(2.5.dp)
-                        .clip(RoundedCornerShape(11.5.dp))
-                        .background(
-                            Brush.verticalGradient(listOf(islandPalette.portalTop, islandPalette.portalBottom))
-                        )
-                        .clickable { selectedWorld = nextWorldIdx }
-                        .testTag("next_world_portal"),
-                    contentAlignment = Alignment.Center
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = "Next World W${nextWorldIdx + 1}",
-                        tint = Color.White,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(width = 60.dp, height = 42.dp)
+                            .clip(portalShape)
+                            .background(islandPalette.ink, portalShape)
+                            .padding(2.5.dp)
+                            .clip(RoundedCornerShape(11.5.dp))
+                            .background(
+                                Brush.verticalGradient(listOf(islandPalette.portalTop, islandPalette.portalBottom))
+                            )
+                            .clickable { selectedWorld = nextWorldIdx }
+                            .testTag("next_world_portal"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = "Next World W${nextWorldIdx + 1}",
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(islandPalette.ink.copy(alpha = 0.85f))
+                            .padding(horizontal = 6.dp, vertical = 1.dp)
+                    ) {
+                        Text(
+                            text = "W${nextWorldIdx + 1}",
+                            fontFamily = CartoonDisplayFamily,
+                            fontSize = 8.5.sp,
+                            color = CartoonPalette.GoldTop
+                        )
+                    }
                 }
             }
 
-            // 3. Clean Centered PLAY CTA right above the Banner Ad
+            // 3. Clean Centered PLAY CTA right above the Banner Ad with subtle animated shine
+            val sheenX = ((mapTimeSec * 0.55f) % 1.8f) - 0.4f
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -762,51 +849,76 @@ fun WorldMapScreen(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                CartoonButton(
-                    onClick = { onPlayStage(highestUnlocked) },
-                    topColor = CartoonPalette.GreenTop,
-                    bottomColor = CartoonPalette.GreenBottom,
-                    lipColor = CartoonPalette.GreenLip,
+                Box(
                     modifier = Modifier
-                        .widthIn(min = 240.dp, max = 420.dp)
-                        .fillMaxWidth(0.56f)
-                        .height(48.dp)
+                        .widthIn(min = 250.dp, max = 430.dp)
+                        .fillMaxWidth(0.58f)
                         .graphicsLayer {
-                            val s = 1f + bounceVal * 0.018f
+                            val s = 1f + bounceVal * 0.02f
                             scaleX = s
                             scaleY = s
                         }
-                        .testTag("play_main_button")
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    CartoonOutlinedText(
-                        text = "PLAY • LVL $highestUnlocked",
-                        fontSize = 17.sp,
-                        strokeWidth = 5.5f,
-                        letterSpacing = 0.8.sp
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(
+                    CartoonButton(
+                        onClick = { onPlayStage(highestUnlocked) },
+                        topColor = CartoonPalette.GreenTop,
+                        bottomColor = CartoonPalette.GreenBottom,
+                        lipColor = CartoonPalette.GreenLip,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(Color.Black.copy(alpha = 0.22f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("play_main_button")
                     ) {
-                        Text(
-                            text = frontierStageDef.name,
-                            fontFamily = CartoonBodyFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 9.sp,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
                         )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        CartoonOutlinedText(
+                            text = "PLAY • LVL $highestUnlocked",
+                            fontSize = 17.5.sp,
+                            strokeWidth = 5.5f,
+                            letterSpacing = 0.8.sp
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.Black.copy(alpha = 0.24f))
+                                .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(50))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = frontierStageDef.name,
+                                fontFamily = CartoonBodyFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 9.sp,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    // Subtle diagonal glossy sheen sweeping across the PLAY button
+                    Canvas(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                    ) {
+                        val sx = size.width * sheenX
+                        val band = size.width * 0.14f
+                        val slant = size.height * 0.45f
+                        val path = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(sx, 0f)
+                            lineTo(sx + band, 0f)
+                            lineTo(sx + band - slant, size.height)
+                            lineTo(sx - slant, size.height)
+                            close()
+                        }
+                        drawPath(path, Color.White.copy(alpha = 0.22f))
                     }
                 }
             }

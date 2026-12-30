@@ -6,11 +6,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
+import kotlin.math.cos
 import kotlin.math.sin
 
 data class IslandPalette(
@@ -312,9 +315,26 @@ fun DrawScope.drawEdgeFramingClouds(
 }
 
 private fun DrawScope.drawCloudPuff(center: Offset, rx: Float, ry: Float, color: Color) {
+    // Soft underside shadow oval for 3D puffiness
+    drawOval(
+        color.copy(alpha = (color.alpha * 0.65f).coerceAtMost(1f)),
+        topLeft = Offset(center.x - rx * 0.98f, center.y - ry * 0.48f),
+        size = Size(rx * 1.96f, ry * 1.04f)
+    )
     drawOval(color, topLeft = Offset(center.x - rx, center.y - ry * 0.65f), size = Size(rx * 2f, ry * 1.1f))
     drawCircle(color, radius = ry * 0.48f, center = Offset(center.x - rx * 0.35f, center.y - ry * 0.32f))
     drawCircle(color, radius = ry * 0.40f, center = Offset(center.x + rx * 0.32f, center.y - ry * 0.28f))
+    // Sunlit white rim highlight
+    drawCircle(
+        Color.White.copy(alpha = (color.alpha * 0.7f).coerceAtMost(0.65f)),
+        radius = ry * 0.28f,
+        center = Offset(center.x - rx * 0.42f, center.y - ry * 0.42f)
+    )
+    drawCircle(
+        Color.White.copy(alpha = (color.alpha * 0.55f).coerceAtMost(0.55f)),
+        radius = ry * 0.22f,
+        center = Offset(center.x + rx * 0.28f, center.y - ry * 0.38f)
+    )
 }
 
 /**
@@ -349,13 +369,114 @@ fun DrawScope.drawFloatingAdventureIsland(
     }
 
     // 1. Soft dark drop aura beneath the floating island (stays anchored slightly lower for 3D height cue)
-    val shadowPath = buildMainIslandPath(cliffDepth + 16f - mainBob * 0.3f)
-    drawPath(shadowPath, Color.Black.copy(alpha = 0.22f))
+    val shadowPath = buildMainIslandPath(cliffDepth + 18f - mainBob * 0.3f)
+    drawPath(shadowPath, Color.Black.copy(alpha = 0.24f))
+
+    // 1.5 Levitating rock chunks beneath the main island for true sky-island depth!
+    val rockSpecs = listOf(
+        Triple(0.18f, 0.94f, 1.0f),
+        Triple(0.36f, 0.97f, 0.72f),
+        Triple(0.58f, 0.92f, 0.88f),
+        Triple(0.76f, 0.82f, 0.68f)
+    )
+    rockSpecs.forEachIndexed { idx, (rxNorm, ryNorm, scale) ->
+        val rBob = sin(timeSec * (1.5f + idx * 0.25f) + idx * 1.4f) * (5f + idx)
+        val cx = w * rxNorm
+        val cy = h * ryNorm + cliffDepth * 0.65f + rBob
+        val rw = 16f * scale * (w / 720f).coerceIn(0.8f, 1.4f)
+        val rh = 11f * scale * (h / 300f).coerceIn(0.75f, 1.3f)
+        drawOval(Color.Black.copy(alpha = 0.18f), Offset(cx - rw * 0.9f, cy + rh * 0.85f), Size(rw * 1.8f, rh * 0.6f))
+        val rockPath = Path().apply {
+            moveTo(cx - rw, cy - rh * 0.2f)
+            lineTo(cx - rw * 0.4f, cy - rh * 0.7f)
+            lineTo(cx + rw * 0.7f, cy - rh * 0.5f)
+            lineTo(cx + rw, cy + rh * 0.1f)
+            lineTo(cx + rw * 0.2f, cy + rh)
+            lineTo(cx - rw * 0.6f, cy + rh * 0.6f)
+            close()
+        }
+        drawPath(rockPath, Brush.verticalGradient(listOf(palette.islandCliff, palette.islandCliffShade), cy - rh, cy + rh))
+        drawPath(rockPath, palette.ink, style = Stroke(width = 2.6f, join = StrokeJoin.Round))
+    }
 
     // 2. Thick 3D cliff underside wall
     val cliffPath = buildMainIslandPath(cliffDepth + mainBob)
     drawPath(cliffPath, palette.islandCliffShade)
     drawPath(cliffPath, palette.ink, style = Stroke(width = 4.5f, join = StrokeJoin.Round))
+
+    // 2.5 Stylized vertical cliff strata cracks & hanging biome vines/icicles
+    val crackXs = listOf(0.16f, 0.27f, 0.39f, 0.51f, 0.67f, 0.78f)
+    crackXs.forEachIndexed { idx, xn ->
+        val cx = w * xn
+        val cyTop = h * (if (xn < 0.2f || xn > 0.74f) 0.74f else 0.83f) + mainBob
+        val len = cliffDepth * (0.58f + (idx % 2) * 0.22f)
+        drawLine(
+            color = palette.ink.copy(alpha = 0.38f),
+            start = Offset(cx, cyTop),
+            end = Offset(cx + if (idx % 2 == 0) 3f else -3f, cyTop + len),
+            strokeWidth = 2.6f,
+            cap = StrokeCap.Round
+        )
+        // Hanging biome accent (vines for lush worlds, icicles for frost, glowing drips for forge/toxic)
+        if (idx % 2 == 0) {
+            val hangColor = when (worldIndex % 10) {
+                0, 3 -> Color(0xFF16A34A)
+                2 -> Color(0xFFE0F2FE)
+                5 -> Color(0xFFF97316)
+                7 -> Color(0xFFBEF264)
+                9 -> Color(0xFFFDE047)
+                else -> palette.islandHighlight.copy(alpha = 0.85f)
+            }
+            val swayHang = sin(timeSec * 2.3f + idx) * 2.5f
+            val hangPath = Path().apply {
+                moveTo(cx - 4f, cyTop + 2f)
+                quadraticTo(cx + swayHang, cyTop + len * 0.9f, cx + 2f + swayHang, cyTop + len * 1.15f)
+                quadraticTo(cx + 4f, cyTop + len * 0.55f, cx + 4f, cyTop + 2f)
+                close()
+            }
+            drawPath(hangPath, hangColor)
+            drawPath(hangPath, palette.ink.copy(alpha = 0.65f), style = Stroke(1.6f, join = StrokeJoin.Round))
+        }
+    }
+
+    // 2.8 Animated biome cascade (waterfall / lavafall / starlight stream) pouring from bottom-left ledge
+    val cascadeX = w * 0.25f
+    val cascadeTopY = h * 0.87f + mainBob
+    val cascadeLen = (h * 0.16f).coerceIn(28f, 58f)
+    val cascadeWidth = (w * 0.026f).coerceIn(14f, 24f)
+    val streamColors = when (worldIndex % 10) {
+        1 -> listOf(Color(0xFFFEF08A), Color(0xFFF59E0B))
+        5 -> listOf(Color(0xFFFDE047), Color(0xFFEA580C))
+        7 -> listOf(Color(0xFFD9F99D), Color(0xFF65A30D))
+        8 -> listOf(Color(0xFFFECDD3), Color(0xFFE11D48))
+        9 -> listOf(Color(0xFFFFFFFF), Color(0xFFFACC15))
+        4 -> listOf(Color(0xFFEDE9FE), Color(0xFF7C3AED))
+        else -> listOf(Color(0xFFE0F2FE), Color(0xFF0EA5E9))
+    }
+    drawRoundRect(
+        brush = Brush.verticalGradient(streamColors, startY = cascadeTopY, endY = cascadeTopY + cascadeLen),
+        topLeft = Offset(cascadeX - cascadeWidth * 0.5f, cascadeTopY),
+        size = Size(cascadeWidth, cascadeLen),
+        cornerRadius = CornerRadius(cascadeWidth * 0.4f, cascadeWidth * 0.4f)
+    )
+    val flowPhase = (timeSec * 36f) % 16f
+    for (k in 0..2) {
+        val ly = cascadeTopY + 6f + ((k * 16f + flowPhase) % (cascadeLen - 12f))
+        drawLine(
+            color = Color.White.copy(alpha = 0.72f),
+            start = Offset(cascadeX - cascadeWidth * 0.18f + (k % 2) * 5f, ly),
+            end = Offset(cascadeX - cascadeWidth * 0.18f + (k % 2) * 5f, ly + 8f),
+            strokeWidth = 2.6f,
+            cap = StrokeCap.Round
+        )
+    }
+    // Splash foam puff at lip
+    val foamPulse = 1f + sin(timeSec * 5f) * 0.12f
+    drawOval(
+        Color.White.copy(alpha = 0.85f),
+        Offset(cascadeX - cascadeWidth * 0.7f * foamPulse, cascadeTopY - 4f),
+        Size(cascadeWidth * 1.4f * foamPulse, 9f)
+    )
 
     // 3. Mid cliff ledge rim for layered 2.5D/3D bevel
     val midCliff = buildMainIslandPath(cliffDepth * 0.48f + mainBob)
@@ -371,58 +492,106 @@ fun DrawScope.drawFloatingAdventureIsland(
             endY = h * 0.90f + mainBob
         )
     )
+    // Inner grassy/terrain contour rim for crisp 3D plateau feel
+    drawPath(
+        topPath,
+        palette.islandHighlight.copy(alpha = 0.55f),
+        style = Stroke(width = 10f, join = StrokeJoin.Round)
+    )
     // Glossy sunlit top-left bevel sheen for stronger 3D volume
     drawArc(
-        color = Color.White.copy(alpha = 0.28f),
+        color = Color.White.copy(alpha = 0.34f),
         startAngle = 195f,
-        sweepAngle = 70f,
+        sweepAngle = 72f,
         useCenter = false,
         topLeft = Offset(w * 0.10f, h * 0.11f + mainBob),
         size = Size(w * 0.30f, h * 0.28f),
-        style = Stroke(width = 6f, cap = StrokeCap.Round)
+        style = Stroke(width = 7f, cap = StrokeCap.Round)
     )
     drawPath(topPath, palette.ink, style = Stroke(width = 4.2f, join = StrokeJoin.Round))
 
-    // 5. Winding carved dirt paths connecting doors 1 -> 2 -> ... -> 10 with stepping stones
+    // Soft wooden signpost legs under the signboard (synced with mainBob)
+    val signCenterX = w * 0.42f
+    val signBottomY = h * 0.11f + 22f + mainBob
+    for (dx in listOf(-46f, 46f)) {
+        drawRoundRect(
+            color = Color(0xFF8C4A1C),
+            topLeft = Offset(signCenterX + dx - 4f, signBottomY - 6f),
+            size = Size(8f, 22f),
+            cornerRadius = CornerRadius(3f, 3f)
+        )
+        drawRoundRect(
+            color = palette.ink,
+            topLeft = Offset(signCenterX + dx - 4f, signBottomY - 6f),
+            size = Size(8f, 22f),
+            cornerRadius = CornerRadius(3f, 3f),
+            style = Stroke(2.2f)
+        )
+    }
+
+    // 5. Winding carved dirt paths connecting doors 1 -> 2 -> ... -> 10 with stepping stones & glowing dashes
     for (i in 0 until ISLAND_DOOR_ANCHORS.lastIndex) {
         val a = Offset(ISLAND_DOOR_ANCHORS[i].x * w, ISLAND_DOOR_ANCHORS[i].y * h + 12f + mainBob)
         val b = Offset(ISLAND_DOOR_ANCHORS[i + 1].x * w, ISLAND_DOOR_ANCHORS[i + 1].y * h + 12f + mainBob)
         val mid = Offset((a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f + if (i % 2 == 0) -14f else 14f)
         val stageAfter = worldStartStage + i + 1
         val isPathUnlocked = stageAfter <= highestUnlocked
+        val isLeadingToFrontier = stageAfter == highestUnlocked
 
         val trailPath = Path().apply {
             moveTo(a.x, a.y)
             quadraticTo(mid.x, mid.y, b.x, b.y)
         }
+        // Subtle ink border around path
         drawPath(
             trailPath,
-            color = palette.trailShade.copy(alpha = if (isPathUnlocked) 0.58f else 0.30f),
-            style = Stroke(width = 16f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            color = palette.ink.copy(alpha = if (isPathUnlocked) 0.42f else 0.22f),
+            style = Stroke(width = 20f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
         drawPath(
             trailPath,
-            color = if (isPathUnlocked) Color(0xFFFFE08A).copy(alpha = 0.85f) else palette.trailColor.copy(alpha = 0.56f),
-            style = Stroke(width = 9f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            color = palette.trailShade.copy(alpha = if (isPathUnlocked) 0.72f else 0.36f),
+            style = Stroke(width = 15.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
-        // Stepping stone dots along curve for tactile adventure map read
-        for (s in listOf(0.28f, 0.52f, 0.76f)) {
-            val inv = 1f - s
-            val px = inv * inv * a.x + 2f * inv * s * mid.x + s * s * b.x
-            val py = inv * inv * a.y + 2f * inv * s * mid.y + s * s * b.y
-            drawCircle(
-                color = if (isPathUnlocked) Color.White.copy(alpha = 0.78f) else palette.trailShade.copy(alpha = 0.35f),
-                radius = if (isPathUnlocked) 3.4f else 2.6f,
-                center = Offset(px, py)
+        drawPath(
+            trailPath,
+            color = if (isPathUnlocked) Color(0xFFFFE08A).copy(alpha = 0.92f) else palette.trailColor.copy(alpha = 0.58f),
+            style = Stroke(width = 9.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+        // Animated marching golden energy dashes leading toward active Frontier!
+        if (isPathUnlocked) {
+            drawPath(
+                trailPath,
+                color = if (isLeadingToFrontier) Color.White else Color(0xFFFFF9C4).copy(alpha = 0.8f),
+                style = Stroke(
+                    width = if (isLeadingToFrontier) 3.8f else 2.6f,
+                    cap = StrokeCap.Round,
+                    pathEffect = PathEffect.dashPathEffect(
+                        intervals = floatArrayOf(8f, 12f),
+                        phase = -timeSec * (if (isLeadingToFrontier) 38f else 18f)
+                    )
+                )
             )
+        } else {
+            // Cobblestone dots on locked trail
+            for (s in listOf(0.26f, 0.50f, 0.74f)) {
+                val inv = 1f - s
+                val px = inv * inv * a.x + 2f * inv * s * mid.x + s * s * b.x
+                val py = inv * inv * a.y + 2f * inv * s * mid.y + s * s * b.y
+                drawCircle(
+                    color = palette.trailShade.copy(alpha = 0.38f),
+                    radius = 2.8f,
+                    center = Offset(px, py)
+                )
+            }
         }
     }
 
     // 6. Decorative recessed pit crater near bottom center (nod to reference!)
     val craterCenter = Offset(w * 0.46f, h * 0.82f + mainBob)
     drawOval(palette.trailShade, topLeft = Offset(craterCenter.x - 24f, craterCenter.y - 10f), size = Size(48f, 20f))
-    drawOval(palette.islandCliffShade.copy(alpha = 0.82f), topLeft = Offset(craterCenter.x - 16f, craterCenter.y - 6f), size = Size(32f, 13f))
-    drawOval(palette.ink.copy(alpha = 0.5f), topLeft = Offset(craterCenter.x - 24f, craterCenter.y - 10f), size = Size(48f, 20f), style = Stroke(width = 2.2f))
+    drawOval(palette.islandCliffShade.copy(alpha = 0.85f), topLeft = Offset(craterCenter.x - 16f, craterCenter.y - 6f), size = Size(32f, 13f))
+    drawOval(palette.ink.copy(alpha = 0.55f), topLeft = Offset(craterCenter.x - 24f, craterCenter.y - 10f), size = Size(48f, 20f), style = Stroke(width = 2.2f))
 
     // 6.5 Unique per-world 3D landmark props decorating open spaces around the island!
     drawBiomeIslandProps(worldIndex = worldIndex, w = w, h = h, mainBob = mainBob, timeSec = timeSec, palette = palette)
@@ -430,19 +599,39 @@ fun DrawScope.drawFloatingAdventureIsland(
     // 7. Side floating mini-island #1 (Top-Right Tombstone Death Counter)
     drawMiniIsland(Offset(w * 0.86f, h * 0.19f + tombBob), w * 0.088f, h * 0.082f, cliffDepth * 0.65f, palette)
 
-    // 8. Side floating mini-island #2 (Bottom-Right Next World Portal) with pulsing energy ring
+    // 8. Side floating mini-island #2 (Bottom-Right Next World Portal) with pulsing energy ring & orbiting halo
     val pCenter = Offset(w * 0.86f, h * 0.79f + portalBob)
-    val ringPulse = 0.85f + 0.15f * sin(timeSec * 3.5f)
+    val ringPulse = 0.88f + 0.12f * sin(timeSec * 3.5f)
     drawCircle(
         brush = Brush.radialGradient(
-            listOf(palette.portalGlow.copy(alpha = 0.58f * ringPulse), Color.Transparent),
+            listOf(palette.portalGlow.copy(alpha = 0.64f * ringPulse), Color.Transparent),
             center = pCenter,
-            radius = w * 0.125f * ringPulse
+            radius = w * 0.135f * ringPulse
         ),
-        radius = w * 0.125f * ringPulse,
+        radius = w * 0.135f * ringPulse,
         center = pCenter
     )
     drawMiniIsland(pCenter, w * 0.095f, h * 0.09f, cliffDepth * 0.68f, palette)
+    // Rotating dashed portal ring + orbiting spark gem around mini-island
+    rotate(degrees = timeSec * 28f, pivot = pCenter) {
+        drawOval(
+            color = palette.portalGlow.copy(alpha = 0.75f),
+            topLeft = Offset(pCenter.x - w * 0.105f, pCenter.y - h * 0.115f),
+            size = Size(w * 0.21f, h * 0.23f),
+            style = Stroke(
+                width = 3f,
+                cap = StrokeCap.Round,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 12f), 0f)
+            )
+        )
+    }
+    val orbitAngle = timeSec * 2.4f
+    val orbPos = Offset(
+        pCenter.x + cos(orbitAngle) * w * 0.105f,
+        pCenter.y + sin(orbitAngle) * h * 0.115f
+    )
+    drawCircle(palette.portalGlow, radius = 6.5f, center = orbPos)
+    drawCircle(Color.White, radius = 3.2f, center = orbPos)
 }
 
 /**
@@ -638,7 +827,8 @@ fun DrawScope.drawArchedDoorway(
     isFrontier: Boolean,
     isUnlocked: Boolean,
     canUnlockWithAd: Boolean,
-    bounceOffset: Float
+    bounceOffset: Float,
+    timeSec: Float = 0f
 ) {
     val w = size.width
     val h = size.height
@@ -655,79 +845,140 @@ fun DrawScope.drawArchedDoorway(
         close()
     }
 
-    // Soft glow halo behind active frontier or cleared door
+    val center = Offset(w * 0.5f, dy + doorH * 0.52f)
+
+    // Hero rotating sunburst halo + pulsing ground ring behind active frontier door!
     if (isFrontier) {
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(Color(0xFFFFF59D).copy(alpha = 0.78f), Color.Transparent),
-                center = Offset(w * 0.5f, dy + doorH * 0.5f),
-                radius = doorW * 1.15f
+                listOf(Color(0xFFFFF59D).copy(alpha = 0.88f), Color(0xFFFACC15).copy(alpha = 0.25f), Color.Transparent),
+                center = center,
+                radius = doorW * 1.35f
             ),
-            radius = doorW * 1.15f,
-            center = Offset(w * 0.5f, dy + doorH * 0.5f)
+            radius = doorW * 1.35f,
+            center = center
+        )
+        rotate(degrees = timeSec * 45f, pivot = center) {
+            for (r in 0 until 8) {
+                drawArc(
+                    color = Color(0xFFFFFDE7).copy(alpha = 0.45f),
+                    startAngle = r * 45f,
+                    sweepAngle = 18f,
+                    useCenter = true,
+                    topLeft = Offset(center.x - doorW * 1.05f, center.y - doorW * 1.05f),
+                    size = Size(doorW * 2.1f, doorW * 2.1f)
+                )
+            }
+        }
+        val ringR = doorW * (0.68f + 0.14f * sin(timeSec * 5f))
+        drawOval(
+            color = Color(0xFFFFF59D).copy(alpha = 0.88f),
+            topLeft = Offset(w * 0.5f - ringR, dy + doorH - 8f),
+            size = Size(ringR * 2f, 16f),
+            style = Stroke(width = 3f)
         )
     } else if (canUnlockWithAd) {
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(Color(0xFF38BDF8).copy(alpha = 0.62f), Color.Transparent),
-                center = Offset(w * 0.5f, dy + doorH * 0.5f),
-                radius = doorW * 1.0f
+                listOf(Color(0xFF38BDF8).copy(alpha = 0.68f), Color.Transparent),
+                center = center,
+                radius = doorW * 1.08f
             ),
-            radius = doorW * 1.0f,
-            center = Offset(w * 0.5f, dy + doorH * 0.5f)
+            radius = doorW * 1.08f,
+            center = center
+        )
+    } else if (isCleared) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color(0xFF4ADE80).copy(alpha = 0.42f), Color.Transparent),
+                center = center,
+                radius = doorW * 0.92f
+            ),
+            radius = doorW * 0.92f,
+            center = center
         )
     }
 
     // Ground contact shadow ellipse
     drawOval(
-        color = palette.ink.copy(alpha = 0.25f),
-        topLeft = Offset(dx - 5f, dy + doorH - 6f),
-        size = Size(doorW + 10f, 12f)
+        color = palette.ink.copy(alpha = 0.28f),
+        topLeft = Offset(dx - 6f, dy + doorH - 6f),
+        size = Size(doorW + 12f, 12f)
     )
 
-    // Boss devil horns above Door 10!
+    // Boss devil horns & twin flickering mini torches around Door 10!
     if (isBoss) {
         val leftHorn = Path().apply {
             moveTo(dx + doorW * 0.16f, dy + doorW * 0.18f)
-            quadraticTo(dx - doorW * 0.10f, dy - doorH * 0.20f, dx + doorW * 0.12f, dy - doorH * 0.30f)
+            quadraticTo(dx - doorW * 0.12f, dy - doorH * 0.20f, dx + doorW * 0.12f, dy - doorH * 0.32f)
             quadraticTo(dx + doorW * 0.22f, dy - doorH * 0.06f, dx + doorW * 0.34f, dy + doorW * 0.04f)
             close()
         }
         val rightHorn = Path().apply {
             moveTo(dx + doorW * 0.84f, dy + doorW * 0.18f)
-            quadraticTo(dx + doorW * 1.10f, dy - doorH * 0.20f, dx + doorW * 0.88f, dy - doorH * 0.30f)
+            quadraticTo(dx + doorW * 1.12f, dy - doorH * 0.20f, dx + doorW * 0.88f, dy - doorH * 0.32f)
             quadraticTo(dx + doorW * 0.78f, dy - doorH * 0.06f, dx + doorW * 0.66f, dy + doorW * 0.04f)
             close()
         }
-        val hornFill = if (isUnlocked) Color(0xFFFF6B6B) else palette.doorDarkRim
-        drawPath(leftHorn, hornFill)
-        drawPath(rightHorn, hornFill)
+        val hornBrush = if (isUnlocked) {
+            Brush.verticalGradient(listOf(Color(0xFFFFA5A5), Color(0xFFEF4444)))
+        } else {
+            Brush.verticalGradient(listOf(Color(0xFF94A3B8), palette.doorDark))
+        }
+        drawPath(leftHorn, hornBrush)
+        drawPath(rightHorn, hornBrush)
         drawPath(leftHorn, palette.ink, style = Stroke(width = 3f, join = StrokeJoin.Round))
         drawPath(rightHorn, palette.ink, style = Stroke(width = 3f, join = StrokeJoin.Round))
+
+        // Twin mini flickering torches flanking the Boss Gate
+        val flameFlicker = sin(timeSec * 12f) * 2.2f
+        for (tx in listOf(dx - 5f, dx + doorW + 5f)) {
+            val ty = dy + doorH * 0.56f
+            drawRect(Color(0xFF78350F), Offset(tx - 2.5f, ty), Size(5f, 12f))
+            drawRect(palette.ink, Offset(tx - 2.5f, ty), Size(5f, 12f), style = Stroke(1.6f))
+            if (isUnlocked) {
+                drawCircle(Color(0xFFF97316), 5.5f + flameFlicker * 0.25f, Offset(tx, ty - 2f))
+                drawCircle(Color(0xFFFDE047), 3.2f, Offset(tx, ty - 2.5f))
+            } else {
+                drawCircle(Color(0xFF64748B), 3.5f, Offset(tx, ty - 1f))
+            }
+        }
     }
 
     // 3D Extruded Bevel Side Wall behind the doorway
     val extrudePath = Path().apply {
-        moveTo(dx + 4f, dy + doorH - 1f)
-        lineTo(dx + 4f, dy + doorW * 0.5f - 2f)
-        cubicTo(dx + 4f, dy - 3f, dx + doorW + 4f, dy - 3f, dx + doorW + 4f, dy + doorW * 0.5f - 2f)
-        lineTo(dx + doorW + 4f, dy + doorH - 1f)
+        moveTo(dx + 4.5f, dy + doorH - 1f)
+        lineTo(dx + 4.5f, dy + doorW * 0.5f - 2f)
+        cubicTo(dx + 4.5f, dy - 3f, dx + doorW + 4.5f, dy - 3f, dx + doorW + 4.5f, dy + doorW * 0.5f - 2f)
+        lineTo(dx + doorW + 4.5f, dy + doorH - 1f)
         close()
     }
-    drawPath(extrudePath, palette.ink.copy(alpha = 0.65f))
+    drawPath(extrudePath, palette.ink.copy(alpha = 0.68f))
 
     // Outer door rim
     val rimBrush = when {
         isFrontier -> Brush.verticalGradient(listOf(Color(0xFFFFF59D), Color(0xFFF59E0B)))
-        isCleared -> Brush.verticalGradient(listOf(Color(0xFF4ADE80), Color(0xFF16A34A)))
-        isUnlocked -> Brush.verticalGradient(listOf(Color(0xFFFCD34D), palette.doorDarkRim))
+        isCleared -> Brush.verticalGradient(listOf(Color(0xFF86EFAC), Color(0xFF16A34A)))
+        isUnlocked -> Brush.verticalGradient(listOf(Color(0xFFFDE68A), palette.doorDarkRim))
         canUnlockWithAd -> Brush.verticalGradient(listOf(Color(0xFF7DD3FC), Color(0xFF0284C7)))
         else -> Brush.verticalGradient(listOf(palette.doorDarkRim, palette.doorDark))
     }
     drawPath(archPath, rimBrush)
 
+    // Small keystone jewel at top of arch
+    if (isBoss || isFrontier || isCleared) {
+        val gemColor = when {
+            isFrontier -> Color(0xFFFFEE58)
+            isCleared -> Color(0xFF4ADE80)
+            else -> Color(0xFFFF6B6B)
+        }
+        drawCircle(palette.ink, 5.2f, Offset(w * 0.5f, dy + 2.5f))
+        drawCircle(gemColor, 3.2f, Offset(w * 0.5f, dy + 2.5f))
+        drawCircle(Color.White.copy(alpha = 0.85f), 1.3f, Offset(w * 0.5f - 1f, dy + 1.5f))
+    }
+
     // Inner recessed doorway opening
-    val inset = if (isBoss) 7f else 5f
+    val inset = if (isBoss) 7.5f else 5.2f
     val innerArch = Path().apply {
         moveTo(dx + inset, dy + doorH - 2f)
         lineTo(dx + inset, dy + doorW * 0.5f)
@@ -736,39 +987,78 @@ fun DrawScope.drawArchedDoorway(
         close()
     }
     val innerFill = when {
-        isFrontier -> Brush.verticalGradient(listOf(Color(0xFFFFFFF0), Color(0xFFFFEE58)))
-        isCleared -> Brush.verticalGradient(listOf(Color(0xFFDCFCE7), Color(0xFF22C55E)))
-        isUnlocked -> Brush.verticalGradient(listOf(Color(0xFF78350F), palette.doorDark))
-        canUnlockWithAd -> Brush.verticalGradient(listOf(Color(0xFFE0F2FE), Color(0xFF0EA5E9)))
-        else -> Brush.verticalGradient(listOf(palette.doorDark, palette.ink.copy(alpha = 0.85f)))
+        isFrontier -> Brush.verticalGradient(listOf(Color(0xFFFFFFF0), Color(0xFFFFEE58), Color(0xFFF59E0B)))
+        isCleared -> Brush.verticalGradient(listOf(Color(0xFFDCFCE7), Color(0xFF4ADE80), Color(0xFF16A34A)))
+        isUnlocked -> Brush.verticalGradient(listOf(Color(0xFF92400E), Color(0xFF78350F), palette.doorDark))
+        canUnlockWithAd -> Brush.verticalGradient(listOf(Color(0xFFE0F2FE), Color(0xFF38BDF8), Color(0xFF0284C7)))
+        else -> Brush.verticalGradient(listOf(palette.doorDark, palette.ink.copy(alpha = 0.88f)))
     }
     drawPath(innerArch, innerFill)
 
-    // 3D glossy highlight strip inside open/frontier/cleared arches
-    if (isFrontier || isCleared || canUnlockWithAd) {
-        drawLine(
-            color = Color.White.copy(alpha = 0.65f),
-            start = Offset(dx + inset + 5f, dy + doorW * 0.45f),
-            end = Offset(dx + inset + 5f, dy + doorH - 10f),
-            strokeWidth = 3f,
-            cap = StrokeCap.Round
-        )
+    // Subtle interior texture / lock motif so every state reads instantly
+    when {
+        isFrontier || isCleared || canUnlockWithAd -> {
+            // 3D glossy highlight strip inside open glowing portal arches
+            drawLine(
+                color = Color.White.copy(alpha = 0.72f),
+                start = Offset(dx + inset + 4.5f, dy + doorW * 0.44f),
+                end = Offset(dx + inset + 4.5f, dy + doorH - 10f),
+                strokeWidth = 3f,
+                cap = StrokeCap.Round
+            )
+            // Twinkling sparkle dot inside portal
+            val sp = (sin(timeSec * 6f) * 0.5f + 0.5f)
+            drawCircle(
+                Color.White.copy(alpha = 0.4f + 0.55f * sp),
+                radius = 2f + 1.8f * sp,
+                center = Offset(dx + doorW - inset - 8f, dy + doorH * 0.42f)
+            )
+        }
+        isUnlocked -> {
+            // Warm wooden plank line + tiny gold doorknob
+            drawLine(
+                color = palette.ink.copy(alpha = 0.4f),
+                start = Offset(w * 0.5f, dy + inset + 3f),
+                end = Offset(w * 0.5f, dy + doorH - 4f),
+                strokeWidth = 1.6f
+            )
+            drawCircle(Color(0xFFFDE047), 2.8f, Offset(dx + doorW - inset - 6f, dy + doorH * 0.62f))
+        }
+        else -> {
+            // Minimal iron keyhole / lock silhouette on locked doors
+            val lx = w * 0.5f
+            val ly = dy + doorH * 0.48f
+            drawCircle(Color.White.copy(alpha = 0.35f), 4.2f, Offset(lx, ly - 3f), style = Stroke(2f))
+            drawRoundRect(
+                Color.White.copy(alpha = 0.38f),
+                topLeft = Offset(lx - 5.5f, ly - 1.5f),
+                size = Size(11f, 9f),
+                cornerRadius = CornerRadius(2.5f, 2.5f)
+            )
+        }
     }
 
     // Crisp comic ink outline
     drawPath(archPath, palette.ink, style = Stroke(width = if (isBoss) 3.8f else 3f, join = StrokeJoin.Round))
 
-    // Bouncing downward yellow triangle pointer hovering above active frontier door!
+    // Bouncing downward golden crown/pointer hovering above active frontier door!
     if (isFrontier) {
         val py = dy - 16f + bounceOffset * 1.4f
         val tri = Path().apply {
-            moveTo(w * 0.5f - 10f, py - 9f)
-            lineTo(w * 0.5f + 10f, py - 9f)
+            moveTo(w * 0.5f - 11f, py - 10f)
+            lineTo(w * 0.5f + 11f, py - 10f)
             lineTo(w * 0.5f, py + 4f)
             close()
         }
-        drawPath(tri, Color(0xFFFFEE58))
+        drawPath(tri, Brush.verticalGradient(listOf(Color(0xFFFFFDE7), Color(0xFFFFC107))))
         drawPath(tri, palette.ink, style = Stroke(width = 2.6f, join = StrokeJoin.Round))
+        drawLine(
+            color = Color.White.copy(alpha = 0.85f),
+            start = Offset(w * 0.5f - 5f, py - 7f),
+            end = Offset(w * 0.5f + 3f, py - 7f),
+            strokeWidth = 2f,
+            cap = StrokeCap.Round
+        )
     }
 }
 
